@@ -1,48 +1,170 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { processVoiceOrText } from '@/lib/ai';
+import {
+  ALLOWED_AUDIO_MIME_TYPES,
+  MAX_AUDIO_BYTES,
+  MAX_TEXT_COMMAND_CHARS,
+  MIN_AUDIO_BYTES,
+  isValidBase64,
+  matchesAudioMagicBytes,
+  readRequestBodyWithLimit,
+} from '@/lib/validation';
+import { logAuditEvent, requireAuth, safeErrorResponse } from '@/lib/security';
+import { checkRateLimitAsync, rateLimitResponse } from '@/lib/rate-limit';
+
+const MAX_REQUEST_BYTES = Math.ceil(MAX_AUDIO_BYTES * 1.4) + 64_000;
 
 /**
- * POST /app/api/process-voice
- * 
- * Server-side route that accepts audio (FormData) or text fallback,
- * queries the live product catalog from SQLite via Prisma, and invokes
- * Gemini with multimodal audio understanding or Hinglish text parsing.
- * 
- * CRITICAL ARCHITECTURAL RULE:
- * This route is strictly read-only / preview. It never modifies the database.
+ * POST /api/process-voice
+ * Server-side read-only preview endpoint with:
+ * - Auth + distributed/eviction-safe rate limiting
+ * - Streaming body-size enforcement (defeats Transfer-Encoding: chunked OOM DoS)
+ * - Strict base64 validation + mandatory magic-byte verification on ALL audio payloads
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) return auth.response;
+
+  const rl = await checkRateLimitAsync(`ai:voice:${auth.session.userId}`, 15, 60_000);
+  if (!rl.allowed) return rateLimitResponse(rl);
+
+  const contentLengthHeader = request.headers.get('content-length');
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+      return NextResponse.json(
+        { error: 'Payload too large. Maximum audio size is 5 MB.' },
+        { status: 413 }
+      );
+    }
+  }
+
   try {
-    const contentType = request.headers.get('content-type') || '';
+    const contentTypeHeader = request.headers.get('content-type') || '';
+    const contentType = contentTypeHeader.toLowerCase();
+
+    // Enforce hard byte cap while streaming, even if Content-Length is omitted
+    const bodyRead = await readRequestBodyWithLimit(request, MAX_REQUEST_BYTES);
+    if (!bodyRead.ok) {
+      return NextResponse.json(
+        { error: 'Payload too large. Maximum audio size is 5 MB.' },
+        { status: 413 }
+      );
+    }
+
+    const boundedRequest = new Request(request.url, {
+      method: 'POST',
+      headers: { 'Content-Type': contentTypeHeader },
+      body: new Uint8Array(bodyRead.buffer),
+    });
 
     let audioBuffer: Buffer | undefined;
     let mimeType: string | undefined;
     let rawText: string | undefined;
 
-    // 1. Parse incoming request (multipart/form-data or application/json)
     if (contentType.includes('multipart/form-data')) {
-      const formData = await request.formData();
-      const file = formData.get('audio') as File | null;
-      const textFromForm = formData.get('text') as string | null;
+      const formData = await boundedRequest.formData();
+      const file = formData.get('audio');
+      const textFromForm = formData.get('text');
 
-      if (file && file.size > 0) {
+      if (file instanceof File && file.size > 0) {
+        if (file.size < MIN_AUDIO_BYTES) {
+          return NextResponse.json(
+            { error: 'Audio recording is too short or invalid.' },
+            { status: 400 }
+          );
+        }
+        if (file.size > MAX_AUDIO_BYTES) {
+          return NextResponse.json(
+            { error: 'Audio file exceeds the 5 MB limit.' },
+            { status: 413 }
+          );
+        }
+        const normalizedMime = (file.type || '').split(';')[0].trim().toLowerCase();
+        if (!ALLOWED_AUDIO_MIME_TYPES.has(normalizedMime)) {
+          return NextResponse.json(
+            { error: 'Unsupported audio MIME type.' },
+            { status: 415 }
+          );
+        }
         const arrayBuf = await file.arrayBuffer();
-        audioBuffer = Buffer.from(arrayBuf);
-        mimeType = file.type || 'audio/webm';
+        const buf = Buffer.from(arrayBuf);
+        if (!matchesAudioMagicBytes(buf)) {
+          return NextResponse.json(
+            { error: 'Invalid audio file signature.' },
+            { status: 400 }
+          );
+        }
+        audioBuffer = buf;
+        mimeType = normalizedMime;
       }
 
-      if (textFromForm && textFromForm.trim().length > 0) {
+      if (typeof textFromForm === 'string' && textFromForm.trim().length > 0) {
         rawText = textFromForm.trim();
       }
     } else if (contentType.includes('application/json')) {
-      const jsonBody = await request.json();
-      if (jsonBody.text && typeof jsonBody.text === 'string') {
+      const jsonBody = (await boundedRequest.json().catch(() => null)) as {
+        text?: unknown;
+        audioBase64?: unknown;
+        mimeType?: unknown;
+      } | null;
+
+      if (!jsonBody || typeof jsonBody !== 'object') {
+        return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+      }
+
+      if (typeof jsonBody.text === 'string' && jsonBody.text.trim().length > 0) {
         rawText = jsonBody.text.trim();
       }
-      if (jsonBody.audioBase64 && typeof jsonBody.audioBase64 === 'string') {
-        audioBuffer = Buffer.from(jsonBody.audioBase64, 'base64');
-        mimeType = jsonBody.mimeType || 'audio/webm';
+
+      if (typeof jsonBody.audioBase64 === 'string' && jsonBody.audioBase64.length > 0) {
+        const cleanBase64 = jsonBody.audioBase64.trim();
+        const maxBase64Chars = Math.ceil((MAX_AUDIO_BYTES * 4) / 3) + 16;
+        if (cleanBase64.length > maxBase64Chars) {
+          return NextResponse.json(
+            { error: 'Audio payload exceeds the 5 MB limit.' },
+            { status: 413 }
+          );
+        }
+        if (!isValidBase64(cleanBase64)) {
+          return NextResponse.json(
+            { error: 'Malformed base64 audio payload.' },
+            { status: 400 }
+          );
+        }
+        const normalizedMime =
+          typeof jsonBody.mimeType === 'string'
+            ? jsonBody.mimeType.split(';')[0].trim().toLowerCase()
+            : '';
+        if (!ALLOWED_AUDIO_MIME_TYPES.has(normalizedMime)) {
+          return NextResponse.json(
+            { error: 'Unsupported audio MIME type.' },
+            { status: 415 }
+          );
+        }
+        const buf = Buffer.from(cleanBase64, 'base64');
+        if (buf.length < MIN_AUDIO_BYTES) {
+          return NextResponse.json(
+            { error: 'Audio recording is too short or invalid.' },
+            { status: 400 }
+          );
+        }
+        if (buf.length > MAX_AUDIO_BYTES) {
+          return NextResponse.json(
+            { error: 'Audio file exceeds the 5 MB limit.' },
+            { status: 413 }
+          );
+        }
+        // Always verify magic bytes—never exempt short audio clips even when paired with text
+        if (!matchesAudioMagicBytes(buf)) {
+          return NextResponse.json(
+            { error: 'Invalid audio file signature.' },
+            { status: 400 }
+          );
+        }
+        audioBuffer = buf;
+        mimeType = normalizedMime;
       }
     } else {
       return NextResponse.json(
@@ -54,6 +176,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (rawText && rawText.length > MAX_TEXT_COMMAND_CHARS) {
+      return NextResponse.json(
+        { error: `Text command must be ${MAX_TEXT_COMMAND_CHARS} characters or fewer.` },
+        { status: 400 }
+      );
+    }
+
     if (!audioBuffer && !rawText) {
       return NextResponse.json(
         { error: 'No audio file or text payload provided.' },
@@ -61,17 +190,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check for empty or negligible audio clips (< 400 bytes)
-    if (audioBuffer && audioBuffer.length < 400 && !rawText) {
-      return NextResponse.json(
-        { error: 'Audio recording was too short or empty. Please speak clearly into the microphone.' },
-        { status: 400 }
-      );
-    }
-
-    // 2. Fetch the live catalog of products from the database
-    // This provides the AI with the exact IDs, names, units, and stock quantities
-    const catalog = await db.product.findMany({
+    const catalogRows = await db.product.findMany({
+      where: {
+        ownerId: auth.session.userId,
+        deletedAt: null,
+      },
       select: {
         id: true,
         name: true,
@@ -83,18 +206,22 @@ export async function POST(request: NextRequest) {
       orderBy: { name: 'asc' },
     });
 
-    if (catalog.length === 0) {
+    if (catalogRows.length === 0) {
       return NextResponse.json(
-        {
-          error:
-            'Catalog is empty. Please run database seeding (`npm run db:seed`) before processing speech.',
-        },
+        { error: 'Catalog is empty. Add products before processing voice commands.' },
         { status: 400 }
       );
     }
 
-    // 3. Process with AI (Gemini multimodal audio or bilingual Hinglish text understanding)
-    // NOTE: This route ONLY previews proposed changes and DOES NOT write to the database.
+    const catalog = catalogRows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      currentStock: Number(p.currentStock),
+      unit: p.unit,
+      pricePerUnit: Number(p.pricePerUnit),
+    }));
+
     const result = await processVoiceOrText({
       audioBuffer,
       mimeType,
@@ -102,10 +229,19 @@ export async function POST(request: NextRequest) {
       catalog,
     });
 
+    await logAuditEvent({
+      actorId: auth.session.userId,
+      action: 'VOICE_PREVIEW',
+      targetType: 'AI',
+      metadata: {
+        inputMode: audioBuffer ? 'audio' : 'text',
+        proposedCount: result.proposedChanges.length,
+      },
+      request,
+    });
+
     return NextResponse.json(result, { status: 200 });
-  } catch (error: unknown) {
-    console.error('Error in /api/process-voice:', error);
-    const message = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch (error) {
+    return safeErrorResponse('POST /api/process-voice', error);
   }
 }

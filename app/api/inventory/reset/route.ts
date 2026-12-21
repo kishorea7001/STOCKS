@@ -1,6 +1,9 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { ActionType, TransactionSource, UserRole } from '@prisma/client';
 import { db } from '@/lib/db';
-import { ActionType } from '@prisma/client';
+import { serializeDecimalProduct } from '@/lib/validation';
+import { logAuditEvent, requireAuth, requireRole, safeErrorResponse } from '@/lib/security';
+import { checkRateLimitAsync, rateLimitResponse } from '@/lib/rate-limit';
 
 const defaultProducts = [
   {
@@ -9,7 +12,7 @@ const defaultProducts = [
     currentStock: 50.0,
     unit: 'kg',
     pricePerUnit: 95.0,
-    initialTranscript: 'Initial inventory intake: 50 kg of Basmati Rice received.',
+    initialTranscript: 'Demo reset baseline: 50 kg of Basmati Rice.',
   },
   {
     name: 'Refined Sugar',
@@ -17,7 +20,7 @@ const defaultProducts = [
     currentStock: 40.0,
     unit: 'kg',
     pricePerUnit: 44.0,
-    initialTranscript: 'Initial inventory intake: 40 kg of Refined Sugar received.',
+    initialTranscript: 'Demo reset baseline: 40 kg of Refined Sugar.',
   },
   {
     name: 'Sunflower Cooking Oil',
@@ -25,7 +28,7 @@ const defaultProducts = [
     currentStock: 30.0,
     unit: 'liters',
     pricePerUnit: 140.0,
-    initialTranscript: 'Initial inventory intake: 30 liters of Sunflower Cooking Oil received.',
+    initialTranscript: 'Demo reset baseline: 30 liters of Sunflower Cooking Oil.',
   },
   {
     name: 'Toned Milk Packets',
@@ -33,7 +36,7 @@ const defaultProducts = [
     currentStock: 25.0,
     unit: 'packets',
     pricePerUnit: 28.0,
-    initialTranscript: 'Morning delivery: 25 packets of Toned Milk received.',
+    initialTranscript: 'Demo reset baseline: 25 packets of Toned Milk.',
   },
   {
     name: 'Premium Tea Powder',
@@ -41,7 +44,7 @@ const defaultProducts = [
     currentStock: 15.5,
     unit: 'kg',
     pricePerUnit: 450.0,
-    initialTranscript: 'Stock replenishment: 15.5 kg of Premium Tea Powder.',
+    initialTranscript: 'Demo reset baseline: 15.5 kg of Premium Tea Powder.',
   },
   {
     name: 'Bathing Soap',
@@ -49,7 +52,7 @@ const defaultProducts = [
     currentStock: 60.0,
     unit: 'pieces',
     pricePerUnit: 35.0,
-    initialTranscript: 'Received fresh carton of 60 Bathing Soap bars.',
+    initialTranscript: 'Demo reset baseline: 60 Bathing Soap bars.',
   },
   {
     name: 'Marie Biscuits',
@@ -57,7 +60,7 @@ const defaultProducts = [
     currentStock: 45.0,
     unit: 'packets',
     pricePerUnit: 20.0,
-    initialTranscript: 'Initial stock intake: 45 packets of Marie Biscuits.',
+    initialTranscript: 'Demo reset baseline: 45 packets of Marie Biscuits.',
   },
   {
     name: 'Toor Dal',
@@ -65,7 +68,7 @@ const defaultProducts = [
     currentStock: 35.5,
     unit: 'kg',
     pricePerUnit: 165.0,
-    initialTranscript: 'Intake: 35.5 kg of premium Toor Dal.',
+    initialTranscript: 'Demo reset baseline: 35.5 kg of Toor Dal.',
   },
   {
     name: 'Whole Wheat Flour (Atta)',
@@ -73,7 +76,7 @@ const defaultProducts = [
     currentStock: 80.0,
     unit: 'kg',
     pricePerUnit: 42.0,
-    initialTranscript: 'Warehouse shipment: 80 kg of Whole Wheat Flour (Atta).',
+    initialTranscript: 'Demo reset baseline: 80 kg of Whole Wheat Flour (Atta).',
   },
   {
     name: 'Washing Detergent Powder',
@@ -81,58 +84,141 @@ const defaultProducts = [
     currentStock: 20.0,
     unit: 'packets',
     pricePerUnit: 110.0,
-    initialTranscript: 'Stock delivery: 20 packets of Washing Detergent Powder.',
+    initialTranscript: 'Demo reset baseline: 20 packets of Washing Detergent Powder.',
   },
 ];
 
 /**
- * POST /app/api/inventory/reset
- * 
- * Resets database to initial hackathon presentation state.
- * Erases temporary changes and transaction logs, then repopulates 10 standard items.
+ * POST /api/inventory/reset
+ * Protected demo-baseline reset:
+ * - Disabled in production unless ENABLE_DEMO_RESET=true
+ * - Requires authenticated OWNER/ADMIN session + explicit `x-confirm-reset` header
+ * - Scoped strictly to caller's account and active demo rows (preserves custom products & archives)
  */
-export async function POST() {
+export async function POST(request: NextRequest) {
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_DEMO_RESET !== 'true') {
+    return NextResponse.json(
+      { success: false, error: 'Demo reset is disabled in production.' },
+      { status: 403 }
+    );
+  }
+
+  const auth = await requireAuth(request);
+  if (!auth.ok) return auth.response;
+
+  const roleDenied = requireRole(auth.session, [UserRole.OWNER, UserRole.ADMIN]);
+  if (roleDenied) return roleDenied;
+
+  if (request.headers.get('x-confirm-reset') !== 'RESET_DEMO_DATA') {
+    return NextResponse.json(
+      { success: false, error: 'Explicit reset confirmation header is required.' },
+      { status: 400 }
+    );
+  }
+
+  const rl = await checkRateLimitAsync(`inv:reset:${auth.session.userId}`, 3, 60_000);
+  if (!rl.allowed) return rateLimitResponse(rl);
+
   try {
     const refreshedInventory = await db.$transaction(async (tx) => {
-      // Clear logs first due to foreign key cascade
-      await tx.transactionLog.deleteMany({});
-      await tx.product.deleteMany({});
-
       for (const item of defaultProducts) {
         const { initialTranscript, ...data } = item;
-        await tx.product.create({
-          data: {
-            ...data,
-            transactions: {
-              create: {
-                actionType: ActionType.RESTOCK,
-                quantityChanged: data.currentStock,
-                rawTranscript: initialTranscript,
+        const existingActive = await tx.product.findFirst({
+          where: {
+            ownerId: auth.session.userId,
+            deletedAt: null,
+            name: { equals: data.name, mode: 'insensitive' },
+          },
+          select: { id: true, currentStock: true },
+        });
+
+        if (existingActive) {
+          const diff = Number((data.currentStock - Number(existingActive.currentStock)).toFixed(3));
+          await tx.product.update({
+            where: { id: existingActive.id },
+            data: {
+              category: data.category,
+              unit: data.unit,
+              pricePerUnit: data.pricePerUnit,
+              currentStock: data.currentStock,
+              isDemo: true,
+              ...(diff !== 0 && {
+                transactions: {
+                  create: {
+                    actorId: auth.session.userId,
+                    actionType: ActionType.ADJUSTMENT,
+                    source: TransactionSource.SYSTEM_RESET,
+                    quantityChanged: diff,
+                    rawTranscript: initialTranscript,
+                  },
+                },
+              }),
+            },
+          });
+        } else {
+          await tx.product.create({
+            data: {
+              ...data,
+              ownerId: auth.session.userId,
+              isDemo: true,
+              transactions: {
+                create: {
+                  actorId: auth.session.userId,
+                  actionType: ActionType.RESTOCK,
+                  source: TransactionSource.SYSTEM_RESET,
+                  quantityChanged: data.currentStock,
+                  rawTranscript: initialTranscript,
+                },
               },
             },
-          },
-        });
+          });
+        }
       }
 
-      return tx.product.findMany({
+      const items = await tx.product.findMany({
+        where: { ownerId: auth.session.userId, deletedAt: null },
         orderBy: { name: 'asc' },
-        include: {
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          currentStock: true,
+          unit: true,
+          pricePerUnit: true,
+          isDemo: true,
+          updatedAt: true,
           transactions: {
             orderBy: { createdAt: 'desc' },
             take: 5,
+            select: {
+              id: true,
+              actionType: true,
+              source: true,
+              quantityChanged: true,
+              rawTranscript: true,
+              createdAt: true,
+            },
           },
         },
       });
+
+      return items.map((p) => serializeDecimalProduct(p));
+    });
+
+    await logAuditEvent({
+      actorId: auth.session.userId,
+      action: 'DEMO_RESET',
+      targetType: 'Product',
+      metadata: { preservedCustomProducts: true, demoCount: defaultProducts.length },
+      request,
     });
 
     return NextResponse.json({
       success: true,
-      message: 'Demo inventory reset successfully to default stock levels.',
+      message: 'Demo baseline products restored. Custom products and audit history were preserved.',
       inventory: refreshedInventory,
     });
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to reset demo data';
-    console.error('Reset demo error:', error);
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+  } catch (error) {
+    return safeErrorResponse('POST /api/inventory/reset', error);
   }
 }

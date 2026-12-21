@@ -25,30 +25,30 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`bg-white dark:bg-slate-900 rounded-2xl md:rounded-3xl border border-slate-100/90 dark:border-slate-800 shadow-[0_4px_24px_rgba(15,23,42,0.03)] dark:shadow-none transition-colors duration-200 ${
-        hoverEffect ? 'hover:shadow-[0_8px_30px_rgba(15,23,42,0.06)] hover:border-blue-100 dark:hover:border-slate-700' : ''
+      className={`bg-[#111111] border border-white/10 transition-colors duration-200 ${
+        hoverEffect ? 'hover:border-[#ff6b1a]/50' : ''
       } ${className}`}
     >
       {(title || icon || action) && (
         <div
-          className={`flex items-center justify-between px-6 pt-6 pb-2 md:px-7 md:pt-7 md:pb-3 ${
-            borderHeader ? 'border-b border-slate-100/70 dark:border-slate-800 pb-4 md:pb-5' : ''
+          className={`flex items-center justify-between px-6 pt-6 pb-3 md:px-7 md:pt-7 md:pb-4 ${
+            borderHeader ? 'border-b border-white/10 pb-4 md:pb-5' : 'border-b border-white/[0.06]'
           }`}
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             {icon && (
-              <div className="flex items-center justify-center shrink-0">
+              <div className="flex items-center justify-center shrink-0 text-[#ff6b1a]">
                 {icon}
               </div>
             )}
             <div>
               {title && (
-                <h3 className="text-base md:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+                <h3 className="text-base md:text-lg font-bold text-white tracking-tight">
                   {title}
                 </h3>
               )}
               {subtitle && (
-                <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs md:text-sm text-neutral-400 mt-0.5">
                   {subtitle}
                 </p>
               )}
@@ -57,7 +57,7 @@ export function Card({
           {action && <div className="shrink-0">{action}</div>}
         </div>
       )}
-      <div className={`p-6 md:p-7 ${title || icon || action ? 'pt-3 md:pt-4' : ''} ${bodyClassName}`}>
+      <div className={`p-6 md:p-7 ${title || icon || action ? 'pt-4 md:pt-5' : ''} ${bodyClassName}`}>
         {children}
       </div>
     </div>

@@ -3,13 +3,13 @@
 @variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #0a0a0a;
+  --foreground: #ffffff;
 }
 
 .dark {
-  --background: #090d16;
-  --foreground: #f8fafc;
+  --background: #0a0a0a;
+  --foreground: #ffffff;
 }
 
 body {
@@ -27,24 +27,44 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #0a0a0a;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
+  background: #262626;
+  border-radius: 0px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #404040;
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+/* Warm Paper & Editorial Craft scoped scrollbars (AGENTS.md) */
+.tactile-scope,
+.tactile-scope * {
+  scrollbar-width: thin;
+  scrollbar-color: #D6CFC4 #F3F0EA;
 }
 
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+.tactile-scope::-webkit-scrollbar,
+.tactile-scope *::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.tactile-scope::-webkit-scrollbar-track,
+.tactile-scope *::-webkit-scrollbar-track {
+  background: #F3F0EA;
+}
+
+.tactile-scope::-webkit-scrollbar-thumb,
+.tactile-scope *::-webkit-scrollbar-thumb {
+  background: #D6CFC4;
+}
+
+.tactile-scope::-webkit-scrollbar-thumb:hover,
+.tactile-scope *::-webkit-scrollbar-thumb:hover {
+  background: #78716C;
 }
 
 @keyframes pulse-ring {
@@ -64,4 +84,115 @@ body {
 
 .animate-pulse-ring {
   animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* React Bits animations */
+@keyframes rb-blur-reveal {
+  0% {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.rb-blur-word {
+  animation: rb-blur-reveal 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes rb-shiny-sweep {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+.rb-shiny-text {
+  color: #ffffff;
+  background: linear-gradient(
+    120deg,
+    currentColor 35%,
+    #ff6b1a 50%,
+    currentColor 65%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: rb-shiny-sweep 4s linear infinite;
+}
+
+@keyframes rb-star-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.rb-star-border-spin {
+  animation: rb-star-spin 4s linear infinite;
+}
+
+@keyframes rb-list-slide {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rb-list-item {
+  animation: rb-list-slide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-blur-word,
+  .rb-shiny-text,
+  .rb-star-border-spin,
+  .rb-list-item {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+  .rb-shiny-text {
+    background-image: none !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+}
+
+.hatched-divider {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.05) 0px,
+    rgba(255, 255, 255, 0.05) 1px,
+    transparent 1px,
+    transparent 9px
+  );
+}
+
+.pixel-corners {
+  clip-path: polygon(
+    8px 0%, calc(100% - 8px) 0%,
+    calc(100% - 8px) 4px, calc(100% - 4px) 4px,
+    calc(100% - 4px) 8px, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px),
+    calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px),
+    calc(100% - 8px) 100%, 8px 100%,
+    8px calc(100% - 4px), 4px calc(100% - 4px),
+    4px calc(100% - 8px), 0% calc(100% - 8px),
+    0% 8px, 4px 8px,
+    4px 4px, 8px 4px
+  );
 }

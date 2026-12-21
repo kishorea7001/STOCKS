@@ -1,47 +1,29 @@
-'use client';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { SESSION_COOKIE_NAME, getSessionByRawToken } from '@/lib/security';
+import ProductsClient from '@/components/products/ProductsClient';
 
-import React, { useState } from 'react';
-import { AppLayout } from '@/components/layout/AppLayout';
-import { ProductsView, defaultExampleProducts, ProductItem } from '@/components/views/ProductsView';
-import { useRouter } from 'next/navigation';
+/**
+ * Server Component gate: verifies the session token against PostgreSQL before
+ * sending the products catalog HTML/JS shell.
+ */
+export default async function ProductsPage() {
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!rawToken) {
+    redirect('/login?next=/products');
+  }
 
-export default function ProductsPage() {
-  const router = useRouter();
-  const [products, setProducts] = useState<ProductItem[]>(defaultExampleProducts);
+  let session = null;
+  try {
+    session = await getSessionByRawToken(rawToken);
+  } catch {
+    redirect('/login?next=/products');
+  }
 
-  const handleAdjustStock = (productId: string, delta: number) => {
-    setProducts((prev) =>
-      prev.map((item) =>
-        item.id === productId
-          ? { ...item, currentStock: Math.max(0, item.currentStock + delta) }
-          : item
-      )
-    );
-  };
+  if (!session) {
+    redirect('/login?next=/products');
+  }
 
-  const handleAddProduct = (newProd: Omit<ProductItem, 'id'>) => {
-    const item: ProductItem = {
-      ...newProd,
-      id: `prod-${Date.now()}`,
-    };
-    setProducts((prev) => [item, ...prev]);
-  };
-
-  const handleSelectNav = (key: string) => {
-    if (key === 'home') {
-      router.push('/dashboard');
-    } else {
-      router.push(`/dashboard?tab=${key}`);
-    }
-  };
-
-  return (
-    <AppLayout activeItem="products" onSelectItem={handleSelectNav}>
-      <ProductsView
-        products={products}
-        onAdjustStock={handleAdjustStock}
-        onAddProduct={handleAddProduct}
-      />
-    </AppLayout>
-  );
+  return <ProductsClient />;
 }

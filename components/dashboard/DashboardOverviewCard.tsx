@@ -18,9 +18,6 @@ const chartData: DataPoint[] = [
   { day: 'Sun', value: 88 },
 ];
 
-/**
- * Generates a smooth cubic bezier SVG curve through data points
- */
 function generateSmoothPath(points: { x: number; y: number }[]): string {
   if (points.length === 0) return '';
   let path = `M ${points[0].x} ${points[0].y}`;
@@ -31,7 +28,6 @@ function generateSmoothPath(points: { x: number; y: number }[]): string {
     const p2 = points[i + 1];
     const p3 = points[Math.min(i + 2, points.length - 1)];
 
-    // Control points using Catmull-Rom to cubic Bezier conversion
     const cp1x = p1.x + (p2.x - p0.x) / 5.5;
     const cp1y = p1.y + (p2.y - p0.y) / 5.5;
     const cp2x = p2.x - (p3.x - p1.x) / 5.5;
@@ -44,18 +40,15 @@ function generateSmoothPath(points: { x: number; y: number }[]): string {
 }
 
 export function DashboardOverviewCard({ className = '' }: { className?: string }) {
-  // Chart dimensions inside SVG viewBox: 0 0 700 220
   const svgWidth = 700;
   const startX = 55;
   const endX = 665;
-  const baselineY = 175; // y for 0
-  const midY = 100;      // y for 50
-  const topY = 25;       // y for 100
-  const chartHeightRange = baselineY - topY; // 150px
-
+  const baselineY = 175;
+  const midY = 100;
+  const topY = 25;
+  const chartHeightRange = baselineY - topY;
   const stepX = (endX - startX) / (chartData.length - 1);
 
-  // Compute (x, y) coordinates for each point
   const points = chartData.map((d, index) => {
     const x = startX + index * stepX;
     const y = baselineY - (d.value / 100) * chartHeightRange;
@@ -67,29 +60,28 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
 
   return (
     <section aria-label="Dashboard Overview" className={className}>
-      <div className="bg-white dark:bg-slate-900 rounded-2xl md:rounded-3xl border border-slate-100/90 dark:border-slate-800 shadow-[0_4px_24px_rgba(15,23,42,0.03)] dark:shadow-none p-6 md:p-7 transition-colors duration-200">
-        {/* Header: Blue bar-chart icon, Title, Right-side dropdown */}
-        <div className="flex items-center justify-between pb-4 md:pb-6">
+      <div className="h-full bg-[#111111] border border-white/10 p-6 md:p-7">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-4 md:pb-6 border-b border-white/[0.06] mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+            <div className="flex h-9 w-9 items-center justify-center bg-[#ff6b1a]/15 border border-[#ff6b1a]/30 text-[#ff6b1a]">
               <BarChart2 className="h-5 w-5" />
             </div>
-            <h3 className="text-base md:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            <h3 className="text-base md:text-lg font-bold text-white tracking-tight">
               Dashboard Overview
             </h3>
           </div>
 
-          {/* Right side dropdown: This Month ▼ */}
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs md:text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-xs hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-white/15 bg-[#161616] text-xs font-semibold text-neutral-200 hover:border-[#ff6b1a]/60 transition-colors cursor-pointer"
           >
             <span>This Month</span>
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            <ChevronDown className="h-3.5 w-3.5 text-neutral-400" />
           </button>
         </div>
 
-        {/* Smooth Line Chart Container */}
+        {/* Smooth Line Chart */}
         <div className="w-full overflow-hidden select-none">
           <svg
             viewBox={`0 0 ${svgWidth} 220`}
@@ -98,7 +90,6 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
-              {/* Light blue filled gradient underneath the line */}
               <linearGradient
                 id="overview-area-gradient"
                 x1="0"
@@ -106,55 +97,52 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
                 x2="0"
                 y2="1"
               >
-                <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.22" />
-                <stop offset="60%" stopColor="#60A5FA" stopOpacity="0.08" />
-                <stop offset="100%" stopColor="#93C5FD" stopOpacity="0.0" />
+                <stop offset="0%" stopColor="#ff6b1a" stopOpacity="0.32" />
+                <stop offset="65%" stopColor="#ff6b1a" stopOpacity="0.08" />
+                <stop offset="100%" stopColor="#ff6b1a" stopOpacity="0.0" />
               </linearGradient>
 
-              {/* Soft glow for data points */}
               <filter id="point-glow" x="-50%" y="-50%" width="200%" height="200%">
                 <feDropShadow
                   dx="0"
-                  dy="1"
-                  stdDeviation="2"
-                  floodColor="#2563EB"
-                  floodOpacity="0.3"
+                  dy="0"
+                  stdDeviation="3"
+                  floodColor="#ff6b1a"
+                  floodOpacity="0.65"
                 />
               </filter>
             </defs>
 
-            {/* Subtle Grid Lines at 100, 50, 0 */}
             <line
               x1={startX}
               y1={topY}
               x2={endX}
               y2={topY}
-              className="stroke-slate-100 dark:stroke-slate-800"
-              strokeWidth="1.5"
+              stroke="rgba(255,255,255,0.06)"
+              strokeWidth="1"
             />
             <line
               x1={startX}
               y1={midY}
               x2={endX}
               y2={midY}
-              className="stroke-slate-100 dark:stroke-slate-800"
-              strokeWidth="1.5"
+              stroke="rgba(255,255,255,0.06)"
+              strokeWidth="1"
             />
             <line
               x1={startX}
               y1={baselineY}
               x2={endX}
               y2={baselineY}
-              className="stroke-slate-200 dark:stroke-slate-700"
-              strokeWidth="1.5"
+              stroke="rgba(255,255,255,0.14)"
+              strokeWidth="1"
             />
 
-            {/* Y-Axis Labels: 100, 50, 0 */}
             <text
               x="38"
               y={topY + 4}
               textAnchor="end"
-              className="text-[11.5px] font-medium fill-slate-400 dark:fill-slate-500 select-none"
+              className="text-[11px] font-mono fill-neutral-500 select-none"
             >
               100
             </text>
@@ -162,7 +150,7 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
               x="38"
               y={midY + 4}
               textAnchor="end"
-              className="text-[11.5px] font-medium fill-slate-400 dark:fill-slate-500 select-none"
+              className="text-[11px] font-mono fill-neutral-500 select-none"
             >
               50
             </text>
@@ -170,45 +158,39 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
               x="38"
               y={baselineY + 4}
               textAnchor="end"
-              className="text-[11.5px] font-medium fill-slate-400 dark:fill-slate-500 select-none"
+              className="text-[11px] font-mono fill-neutral-500 select-none"
             >
               0
             </text>
 
-            {/* Filled Area Underneath Curve */}
             <path d={areaPath} fill="url(#overview-area-gradient)" />
 
-            {/* Smooth Curved Blue Line */}
             <path
               d={smoothCurve}
               fill="none"
-              stroke="#2563EB"
-              strokeWidth="3"
+              stroke="#ff6b1a"
+              strokeWidth="2.75"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
 
-            {/* Circular Blue Data Points & X-Axis Labels */}
             {points.map((pt, i) => (
               <g key={i}>
-                {/* Outer subtle glow circle on hover */}
                 <circle
                   cx={pt.x}
                   cy={pt.y}
-                  r="5"
-                  fill="#2563EB"
-                  stroke="#FFFFFF"
-                  strokeWidth="2.5"
+                  r="4.5"
+                  fill="#ff6b1a"
+                  stroke="#0a0a0a"
+                  strokeWidth="2"
                   filter="url(#point-glow)"
                   className="transition-transform duration-200 hover:scale-125 cursor-pointer"
                 />
-
-                {/* X-Axis Day Label: Mon | Tue | Wed | Thu | Fri | Sat | Sun */}
                 <text
                   x={pt.x}
                   y="204"
                   textAnchor="middle"
-                  className="text-[12px] font-medium fill-slate-500 dark:fill-slate-400 select-none"
+                  className="text-[11.5px] font-mono fill-neutral-400 select-none"
                 >
                   {pt.day}
                 </text>

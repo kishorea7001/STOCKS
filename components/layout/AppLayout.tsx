@@ -3,7 +3,10 @@
 import React, { useState } from 'react';
 import { WindowBar } from './WindowBar';
 import { Sidebar, NavItemKey } from './Sidebar';
-import { X, Menu, Boxes } from 'lucide-react';
+import { X, Menu, Home, Box, Gift, Bell, Settings, Mic } from 'lucide-react';
+import { Aurora } from '../reactbits/Aurora';
+import { Dock } from '../reactbits/Dock';
+import { PixelBrandMark } from '../landing/PixelIcons';
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -12,6 +15,8 @@ export interface AppLayoutProps {
   alertsCount?: number;
   isListening?: boolean;
   onOpenVoice?: () => void;
+  userEmail?: string;
+  onSignOut?: () => void;
   className?: string;
 }
 
@@ -22,6 +27,8 @@ export function AppLayout({
   alertsCount,
   isListening = false,
   onOpenVoice,
+  userEmail,
+  onSignOut,
   className = '',
 }: AppLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -33,36 +40,36 @@ export function AppLayout({
 
   return (
     <div
-      className={`h-screen w-screen overflow-hidden flex flex-col bg-slate-900 dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 transition-colors duration-200 ${className}`}
+      className={`h-screen w-screen overflow-hidden flex flex-col bg-[#0a0a0a] font-sans text-white ${className}`}
     >
       {/* Top Desktop Window Bar */}
       <WindowBar title="TalkStock" />
 
-      {/* Mobile Top Header Bar (Shown only on mobile viewports < md) */}
-      <div className="md:hidden flex items-center justify-between px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 shrink-0 z-20">
+      {/* Mobile Top Header Bar */}
+      <div className="md:hidden flex items-center justify-between px-4 py-2.5 bg-[#0a0a0a] border-b border-white/10 shrink-0 z-20">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open sidebar navigation"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center bg-[#121212] border border-white/15 text-neutral-200 hover:border-[#ff6b1a] transition-colors cursor-pointer"
           >
             <Menu className="h-5 w-5" />
           </button>
           <div className="flex items-center gap-2">
-            <Boxes className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-            <span className="font-bold text-slate-900 dark:text-white text-sm">TalkStock</span>
+            <PixelBrandMark className="h-5 w-5" />
+            <span className="font-bold text-white text-sm">TalkStock</span>
           </div>
         </div>
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/30 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Online</span>
+        <div className="inline-flex items-center gap-1.5 border border-white/15 bg-[#111111] px-2.5 py-1 text-[11px] font-mono font-semibold text-neutral-200">
+          <span className="h-2 w-2 bg-[#ff6b1a] animate-pulse" />
+          <span>LIVE</span>
         </div>
       </div>
 
       {/* Main Desktop/Tablet Container */}
-      <div className="flex-1 flex overflow-hidden bg-slate-50 dark:bg-slate-950 relative">
-        {/* Desktop Fixed Left Sidebar (w-[220px]) */}
+      <div className="flex-1 flex overflow-hidden bg-[#0a0a0a] relative">
+        {/* Desktop Fixed Left Sidebar */}
         <div className="hidden md:flex shrink-0 h-full">
           <Sidebar
             activeItem={activeItem}
@@ -70,26 +77,26 @@ export function AppLayout({
             alertsCount={alertsCount}
             isListening={isListening}
             onOpenVoice={onOpenVoice}
+            userEmail={userEmail}
+            onSignOut={onSignOut}
           />
         </div>
 
         {/* Mobile Navigation Drawer & Backdrop */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 md:hidden flex animate-in fade-in duration-200">
-            {/* Backdrop */}
             <div
-              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+              className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity"
               onClick={() => setMobileMenuOpen(false)}
             />
 
-            {/* Slide-out Drawer */}
-            <div className="relative flex w-[230px] flex-col bg-white dark:bg-slate-900 shadow-2xl z-10 animate-in slide-in-from-left duration-200 border-r border-slate-200/60 dark:border-slate-800">
+            <div className="relative flex w-[236px] flex-col bg-[#0a0a0a] shadow-2xl z-10 border-r border-white/10">
               <div className="absolute top-3.5 right-3.5 z-20">
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close navigation drawer"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center bg-[#141414] border border-white/15 text-neutral-400 hover:text-white cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -100,20 +107,79 @@ export function AppLayout({
                 alertsCount={alertsCount}
                 isListening={isListening}
                 onOpenVoice={onOpenVoice}
+                userEmail={userEmail}
+                onSignOut={onSignOut}
               />
             </div>
           </div>
         )}
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto bg-gradient-to-br from-slate-50 via-white to-blue-50/40 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 relative transition-colors duration-200">
-          {/* Subtle Ambient Background Lighting Accents */}
-          <div className="pointer-events-none absolute -top-40 right-0 h-96 w-96 rounded-full bg-blue-100/40 dark:bg-blue-600/10 blur-3xl" />
-          <div className="pointer-events-none absolute top-1/2 -left-20 h-96 w-96 rounded-full bg-indigo-100/30 dark:bg-indigo-600/10 blur-3xl" />
+        <main className="flex-1 overflow-y-auto bg-[#0a0a0a] relative">
+          {/* Warm Orange Ambient Aurora */}
+          <Aurora
+            opacity={0.14}
+            colorStops={['#ff6b1a', '#ea580c', '#7c2d12']}
+            speed={0.45}
+          />
 
-          {/* Inner Content Container with Large Spacing & Page Transition */}
-          <div className="relative z-10 max-w-7xl mx-auto p-5 sm:p-6 md:p-8 lg:p-10 animate-in fade-in duration-200">
+          {/* Subtle Hatched Top Accent Band */}
+          <div className="h-4 w-full border-b border-white/10 hatched-divider relative z-10" />
+
+          {/* Inner Content Container */}
+          <div className="relative z-10 max-w-7xl mx-auto p-5 sm:p-6 md:p-8 lg:p-10 pb-28 animate-in fade-in duration-200">
             {children}
+          </div>
+
+          {/* Floating Dock Navigation */}
+          <div className="pointer-events-none sticky bottom-4 z-30 flex justify-center px-4 pb-2">
+            <Dock
+              items={[
+                {
+                  key: 'home',
+                  label: 'Home',
+                  icon: <Home className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  active: activeItem === 'home',
+                  onClick: () => handleSelectItem('home'),
+                },
+                {
+                  key: 'products',
+                  label: 'Products',
+                  icon: <Box className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  active: activeItem === 'products',
+                  onClick: () => handleSelectItem('products'),
+                },
+                {
+                  key: 'leftover',
+                  label: 'Leftover Stock',
+                  icon: <Gift className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  active: activeItem === 'leftover',
+                  onClick: () => handleSelectItem('leftover'),
+                },
+                {
+                  key: 'voice',
+                  label: isListening ? 'Listening...' : 'Voice Mic',
+                  icon: <Mic className={`h-4 w-4 sm:h-5 sm:w-5 ${isListening ? 'animate-pulse text-[#ff6b1a]' : ''}`} />,
+                  active: isListening,
+                  onClick: () => onOpenVoice?.(),
+                },
+                {
+                  key: 'alerts',
+                  label: 'Alerts',
+                  icon: <Bell className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  active: activeItem === 'alerts',
+                  badge: alertsCount,
+                  onClick: () => handleSelectItem('alerts'),
+                },
+                {
+                  key: 'settings',
+                  label: 'Settings',
+                  icon: <Settings className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  active: activeItem === 'settings',
+                  onClick: () => handleSelectItem('settings'),
+                },
+              ]}
+            />
           </div>
         </main>
       </div>

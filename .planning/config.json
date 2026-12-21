@@ -1,0 +1,20 @@
+{
+  "model_profile": "balanced",
+  "commit_docs": true,
+  "parallelization": true,
+  "search_gitignored": false,
+  "resolve_model_ids": "omit",
+  "mode": "interactive",
+  "planning": {
+    "commit_docs": true,
+    "granularity": "standard"
+  },
+  "workflow": {
+    "research": true,
+    "plan_check": true,
+    "verifier": true,
+    "nyquist_validation": true,
+    "compact_content": false,
+    "text_mode": false
+  }
+}

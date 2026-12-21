@@ -1,8 +1,9 @@
-import { PrismaClient, ActionType } from '@prisma/client';
+import { PrismaClient, ActionType, TransactionSource, UserRole } from '@prisma/client';
+import { hashPassword } from '../lib/security';
 
 const prisma = new PrismaClient();
 
-const initialProducts = [
+export const DEMO_PRODUCTS = [
   {
     name: 'Basmati Rice',
     category: 'Grains & Staples',
@@ -86,37 +87,80 @@ const initialProducts = [
 ];
 
 async function main() {
-  console.log('Seeding shopkeeper inventory database...');
+  const email = process.env.SEED_DEMO_EMAIL?.trim().toLowerCase();
+  const password = process.env.SEED_DEMO_PASSWORD;
 
-  // Clear existing records to ensure fresh idempotent seeding
-  await prisma.transactionLog.deleteMany({});
-  await prisma.product.deleteMany({});
-
-  for (const item of initialProducts) {
-    const { initialTranscript, ...productData } = item;
-
-    const product = await prisma.product.create({
-      data: {
-        ...productData,
-        transactions: {
-          create: {
-            actionType: ActionType.RESTOCK,
-            quantityChanged: productData.currentStock,
-            rawTranscript: initialTranscript,
-          },
-        },
-      },
-    });
-
-    console.log(`✓ Seeded product: ${product.name} (${product.currentStock} ${product.unit})`);
+  if (!email || !password || password.length < 10) {
+    throw new Error(
+      'Set SEED_DEMO_EMAIL and SEED_DEMO_PASSWORD (min 10 chars) in your environment before seeding. No hardcoded default credentials are permitted.'
+    );
   }
 
-  console.log(`\nSuccessfully seeded ${initialProducts.length} grocery items with transaction logs.`);
+  console.log('Seeding TalkStock inventory database safely...');
+
+  const passwordHash = await hashPassword(password);
+
+  const owner = await prisma.user.upsert({
+    where: { email },
+    update: {},
+    create: {
+      email,
+      name: 'Store Owner',
+      passwordHash,
+      role: UserRole.OWNER,
+    },
+  });
+
+  // Check active items case-insensitively without resurrecting archived soft-deleted histories
+  for (const item of DEMO_PRODUCTS) {
+    const { initialTranscript, ...productData } = item;
+    const existing = await prisma.product.findFirst({
+      where: {
+        ownerId: owner.id,
+        deletedAt: null,
+        name: { equals: productData.name, mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      await prisma.product.create({
+        data: {
+          ...productData,
+          ownerId: owner.id,
+          isDemo: true,
+          transactions: {
+            create: {
+              actorId: owner.id,
+              actionType: ActionType.RESTOCK,
+              source: TransactionSource.SEED,
+              quantityChanged: productData.currentStock,
+              rawTranscript: initialTranscript,
+            },
+          },
+        },
+      });
+      console.log(`✓ Seeded product: ${productData.name} (${productData.currentStock} ${productData.unit})`);
+    } else {
+      console.log(`• Skipped existing product: ${productData.name}`);
+    }
+  }
+
+  await prisma.auditLog.create({
+    data: {
+      actorId: owner.id,
+      action: 'DATABASE_SEED',
+      targetType: 'Product',
+      metadata: JSON.stringify({ count: DEMO_PRODUCTS.length }),
+    },
+  });
+
+  console.log(`\nSeed completed safely for ${email}.`);
 }
 
 main()
   .catch((e) => {
-    console.error('Error during seeding:', e);
+    console.error('Error during seeding:', e instanceof Error ? e.message : e);
     process.exit(1);
   })
   .finally(async () => {
