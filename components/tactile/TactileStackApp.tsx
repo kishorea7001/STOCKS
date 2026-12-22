@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { MotionConfig } from 'framer-motion';
 import {
   ActivityEntry,
@@ -29,6 +30,7 @@ export interface TactileStackAppProps {
 }
 
 export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps = {}) {
+  const router = useRouter();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const [items, setItems] = useState<TactileInventoryItem[]>(INITIAL_TACTILE_ITEMS);
@@ -283,8 +285,9 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
     } catch {
       // ignore logout network errors
     }
-    window.location.assign('/login');
-  }, []);
+    router.replace('/login');
+    router.refresh();
+  }, [router]);
 
   const lowStockCount = items.filter((item) => item.stockCount <= item.reorderThreshold).length;
   const selectedItem = selectedItemId

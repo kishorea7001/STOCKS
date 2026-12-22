@@ -187,7 +187,7 @@ export function InventoryIndexCard({
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       style={{ perspective: '1200px' }}
-      className="relative h-full min-h-[268px] sm:min-h-[282px] group"
+      className="relative h-full min-h-[248px] sm:min-h-[282px] group"
     >
       {/* Solid matte cardstock thickness edge (0px blur, shifts subtly opposite pointer tilt) */}
       <motion.div
@@ -239,7 +239,7 @@ export function InventoryIndexCard({
               WebkitBackfaceVisibility: 'hidden',
               transformStyle: 'preserve-3d',
             }}
-            className={`h-full w-full flex flex-col justify-between p-5 bg-[#FAF8F5] border border-[#D8D2C8] group-hover:border-[#1C1917] focus:outline-none focus:border-[#1C1917] transition-colors cursor-pointer ${
+            className={`h-full w-full flex flex-col justify-between p-4 sm:p-5 bg-[#FAF8F5] border border-[#D8D2C8] group-hover:border-[#1C1917] focus:outline-none focus:border-[#1C1917] transition-colors cursor-pointer ${
               isFlipped ? 'pointer-events-none' : ''
             }`}
           >
@@ -264,8 +264,8 @@ export function InventoryIndexCard({
             </div>
 
             {/* Center (strong Z parallax pop): Serif Item Name + Monospace SKU */}
-            <div style={{ transform: 'translateZ(20px)' }} className="my-5">
-              <h3 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-[26px] leading-[1.12] text-[#1C1917] tracking-[-0.015em]">
+            <div style={{ transform: 'translateZ(20px)' }} className="my-2.5 sm:my-5">
+              <h3 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-[23px] sm:text-[26px] leading-[1.12] text-[#1C1917] tracking-[-0.015em]">
                 {item.name}
               </h3>
               <p className="font-mono tabular-nums text-[11px] tracking-[0.06em] text-[#78716C] mt-1.5">

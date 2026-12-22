@@ -136,15 +136,15 @@ export function AllInventorySlide({
   };
 
   return (
-    <div className="h-full flex flex-col p-4 sm:p-7 md:p-8 overflow-hidden">
+    <div className="h-full flex flex-col p-3.5 sm:p-7 md:p-8 overflow-hidden">
       {/* Slide Header */}
-      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4 pb-3 sm:pb-5 border-b border-[#E2DDD5] shrink-0">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="font-mono tabular-nums text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-[#78716C]">
-              Slide 01 / Ledger Catalog{userLabel ? ` · ${userLabel}` : ''}
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 sm:gap-4 pb-2.5 sm:pb-5 border-b border-[#E2DDD5] shrink-0">
+        <div className="flex items-start justify-between gap-2 min-w-0">
+          <div className="min-w-0">
+            <p className="font-mono tabular-nums text-[10px] sm:text-[11px] uppercase tracking-[0.12em] sm:tracking-[0.14em] text-[#78716C] whitespace-nowrap truncate">
+              Slide 01 / Ledger{userLabel ? ` · ${userLabel}` : ''}
             </p>
-            <h1 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-[34px] sm:text-5xl text-[#1C1917] leading-[1.02] tracking-[-0.02em] mt-0.5 sm:mt-1">
+            <h1 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-[30px] sm:text-5xl text-[#1C1917] leading-[1.02] tracking-[-0.02em] mt-0.5 sm:mt-1">
               All Inventory
             </h1>
           </div>
@@ -221,7 +221,7 @@ export function AllInventorySlide({
       </header>
 
       {/* Search & Filter Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 py-3 border-b border-[#E2DDD5] shrink-0">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 py-2 sm:py-3 border-b border-[#E2DDD5] shrink-0">
         <div className="relative w-full lg:w-60 xl:w-64 shrink-0">
           <Search className="h-3.5 w-3.5 text-[#78716C] absolute left-3 top-1/2 -translate-y-1/2" />
           <input

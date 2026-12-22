@@ -27,26 +27,6 @@ import {
 } from '@/lib/inventory-client';
 import { CheckCircle2, AlertCircle, Volume2 } from 'lucide-react';
 
-/**
- * 10 Reference Products totaling 401 stock units, exactly 2 low stock items (<= 20 units)
- * matching the TalkStock dashboard specification:
- * - Total Products: 10
- * - Low Stock Alerts: 2 (Toned Milk: 20, Premium Tea: 15.5)
- * - Total Stock: 401
- */
-const INITIAL_PRODUCTS: ProductItem[] = [
-  { id: '1', name: 'Basmati Rice', category: 'Grains & Staples', currentStock: 50, unit: 'kg', pricePerUnit: 95 },
-  { id: '2', name: 'Refined Sugar', category: 'Grains & Staples', currentStock: 40, unit: 'kg', pricePerUnit: 44 },
-  { id: '3', name: 'Sunflower Cooking Oil', category: 'Oils & Ghee', currentStock: 30, unit: 'liters', pricePerUnit: 140 },
-  { id: '4', name: 'Toned Milk Packets', category: 'Dairy', currentStock: 20, unit: 'packets', pricePerUnit: 28 }, // Alert 1
-  { id: '5', name: 'Premium Tea Powder', category: 'Beverages', currentStock: 15.5, unit: 'kg', pricePerUnit: 450 }, // Alert 2
-  { id: '6', name: 'Bathing Soap', category: 'Personal Care', currentStock: 60, unit: 'pieces', pricePerUnit: 35 },
-  { id: '7', name: 'Marie Biscuits', category: 'Snacks & Bakery', currentStock: 45, unit: 'packets', pricePerUnit: 20 },
-  { id: '8', name: 'Toor Dal', category: 'Pulses', currentStock: 35.5, unit: 'kg', pricePerUnit: 165 },
-  { id: '9', name: 'Whole Wheat Flour (Atta)', category: 'Grains & Staples', currentStock: 80, unit: 'kg', pricePerUnit: 42 },
-  { id: '10', name: 'Washing Detergent Powder', category: 'Household', currentStock: 25, unit: 'packets', pricePerUnit: 110 },
-];
-
 const wordToNum: Record<string, number> = {
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5,
   six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -192,7 +172,6 @@ export default function TalkStockApp() {
   const [loadingRefresh, setLoadingRefresh] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
-  const [audioLevel, setAudioLevel] = useState(0);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [speechFeedback, setSpeechFeedback] = useState<string | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
@@ -865,7 +844,6 @@ export default function TalkStockApp() {
         liveTranscript={liveTranscript}
         speechFeedback={speechFeedback}
         speechError={speechError}
-        audioLevel={audioLevel}
         onToggleMic={() => handleToggleVoice(false)}
         onExecuteCommand={(cmd) => {
           executeCommand(cmd);

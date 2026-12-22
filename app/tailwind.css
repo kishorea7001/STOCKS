@@ -423,8 +423,8 @@
   .my-2 {
     margin-block: calc(var(--spacing) * 2);
   }
-  .my-5 {
-    margin-block: calc(var(--spacing) * 5);
+  .my-2\.5 {
+    margin-block: calc(var(--spacing) * 2.5);
   }
   .my-6 {
     margin-block: calc(var(--spacing) * 6);
@@ -585,11 +585,11 @@
   .h-\[124dvh\] {
     height: 124dvh;
   }
-  .h-\[272px\] {
-    height: 272px;
+  .h-\[248px\] {
+    height: 248px;
   }
-  .h-\[304px\] {
-    height: 304px;
+  .h-\[266px\] {
+    height: 266px;
   }
   .h-\[360px\] {
     height: 360px;
@@ -630,11 +630,11 @@
   .min-h-\[200px\] {
     min-height: 200px;
   }
+  .min-h-\[248px\] {
+    min-height: 248px;
+  }
   .min-h-\[260px\] {
     min-height: 260px;
-  }
-  .min-h-\[268px\] {
-    min-height: 268px;
   }
   .min-h-\[340px\] {
     min-height: 340px;
@@ -707,9 +707,6 @@
   }
   .w-\[232px\] {
     width: 232px;
-  }
-  .w-\[238px\] {
-    width: 238px;
   }
   .w-\[240px\] {
     width: 240px;
@@ -1506,6 +1503,9 @@
   .pb-2 {
     padding-bottom: calc(var(--spacing) * 2);
   }
+  .pb-2\.5 {
+    padding-bottom: calc(var(--spacing) * 2.5);
+  }
   .pb-3 {
     padding-bottom: calc(var(--spacing) * 3);
   }
@@ -1607,8 +1607,11 @@
   .text-\[11px\] {
     font-size: 11px;
   }
-  .text-\[26px\] {
-    font-size: 26px;
+  .text-\[23px\] {
+    font-size: 23px;
+  }
+  .text-\[30px\] {
+    font-size: 30px;
   }
   .text-\[34px\] {
     font-size: 34px;
@@ -2164,11 +2167,17 @@
     .sm\:left-6 {
       left: calc(var(--spacing) * 6);
     }
+    .sm\:my-5 {
+      margin-block: calc(var(--spacing) * 5);
+    }
     .sm\:mt-1 {
       margin-top: var(--spacing);
     }
     .sm\:mt-2 {
       margin-top: calc(var(--spacing) * 2);
+    }
+    .sm\:mt-2\.5 {
+      margin-top: calc(var(--spacing) * 2.5);
     }
     .sm\:mt-6 {
       margin-top: calc(var(--spacing) * 6);
@@ -2438,11 +2447,18 @@
     .sm\:text-\[15px\] {
       font-size: 15px;
     }
+    .sm\:text-\[26px\] {
+      font-size: 26px;
+    }
     .sm\:text-\[36px\] {
       font-size: 36px;
     }
     .sm\:text-\[38px\] {
       font-size: 38px;
+    }
+    .sm\:tracking-\[0\.14em\] {
+      --tw-tracking: 0.14em;
+      letter-spacing: 0.14em;
     }
     .sm\:shadow-\[8px_8px_0px_\#DFD9CE\] {
       --tw-shadow: 8px 8px 0px var(--tw-shadow-color, #DFD9CE);

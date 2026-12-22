@@ -205,7 +205,7 @@ export function FanDeckView({
           perspective: isCompact ? '1050px' : '1450px',
           transformStyle: 'preserve-3d',
         }}
-        className={`relative z-10 shrink-0 w-full h-[304px] sm:h-[324px] flex items-center justify-center overflow-visible touch-pan-y ${
+        className={`relative z-10 shrink-0 w-full h-[266px] sm:h-[324px] flex items-center justify-center overflow-visible touch-pan-y ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
@@ -255,7 +255,7 @@ export function FanDeckView({
                   if (didSwipeRef.current) return;
                   if (!isCenter) setActiveIndex(idx);
                 }}
-                className={`absolute w-[238px] sm:w-[292px] h-[272px] sm:h-[282px] ${
+                className={`absolute w-[232px] sm:w-[292px] h-[248px] sm:h-[282px] ${
                   isCenter ? '' : 'cursor-pointer'
                 }`}
               >
@@ -302,7 +302,7 @@ export function FanDeckView({
       {/* Deck Scrubber Controls — pinned strictly below the 3D stage */}
       <div
         style={{ boxShadow: '3px 3px 0px #DFD9CE' }}
-        className="relative z-50 shrink-0 mt-5 sm:mt-6 flex items-center gap-4 border border-[#D8D2C8] bg-[#FAF8F5] px-3 py-1.5"
+        className="relative z-50 shrink-0 mt-3 sm:mt-6 flex items-center gap-4 border border-[#D8D2C8] bg-[#FAF8F5] px-3 py-1.5"
       >
         <button
           type="button"
@@ -327,8 +327,8 @@ export function FanDeckView({
         </button>
       </div>
 
-      <p className="relative z-50 shrink-0 text-[11px] text-[#78716C] mt-2.5 text-center px-3">
-        Drag, swipe, or click side cards to rotate · Click center to inspect · Pencil flips 180°
+      <p className="relative z-50 shrink-0 text-[10px] sm:text-[11px] text-[#78716C] mt-2 sm:mt-2.5 text-center px-2">
+        Drag, swipe, or tap side cards · Tap center to inspect · Pencil flips 180°
       </p>
     </div>
   );
