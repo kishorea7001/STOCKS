@@ -228,8 +228,8 @@ export function ActivityLogSlide({
       <footer className="pt-3 border-t border-[#E2DDD5] flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#78716C] shrink-0">
         <div className="flex items-center gap-4">
           <span>Persisted locally in browser storage</span>
-          <Link href="/" className="underline underline-offset-2 text-[#1C1917] hover:opacity-70">
-            Back to TalkStock
+          <Link href="/dashboard" className="underline underline-offset-2 text-[#1C1917] hover:opacity-70">
+            Open Dashboard
           </Link>
         </div>
         <button

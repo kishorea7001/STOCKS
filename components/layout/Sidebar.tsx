@@ -200,10 +200,10 @@ export function Sidebar({
         </div>
 
         <Link
-          href="/"
+          href="/overview"
           className="w-full flex items-center justify-between px-3 py-1.5 border border-[#E2DDD5] bg-[#FAF8F5] hover:border-[#1C1917] text-[11px] font-medium text-[#78716C] hover:text-[#1C1917] transition-colors"
         >
-          <span>Landing Page</span>
+          <span>Legacy Overview</span>
           <ArrowUpRight className="h-3 w-3" />
         </Link>
 
