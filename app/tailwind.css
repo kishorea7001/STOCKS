@@ -110,6 +110,7 @@
     --font-weight-bold: 700;
     --font-weight-extrabold: 800;
     --tracking-tight: -0.025em;
+    --tracking-normal: 0em;
     --tracking-wider: 0.05em;
     --leading-tight: 1.25;
     --leading-snug: 1.375;
@@ -128,7 +129,6 @@
     --animate-bounce: bounce 1s infinite;
     --blur-xs: 4px;
     --blur-md: 12px;
-    --blur-xl: 24px;
     --blur-2xl: 40px;
     --blur-3xl: 64px;
     --default-transition-duration: 150ms;
@@ -340,8 +340,14 @@
   .top-3\.5 {
     top: calc(var(--spacing) * 3.5);
   }
+  .top-6 {
+    top: calc(var(--spacing) * 6);
+  }
   .top-\[-4px\] {
     top: -4px;
+  }
+  .top-\[2px\] {
+    top: 2px;
   }
   .-right-1 {
     right: calc(var(--spacing) * -1);
@@ -381,6 +387,9 @@
   }
   .left-4 {
     left: calc(var(--spacing) * 4);
+  }
+  .left-5 {
+    left: calc(var(--spacing) * 5);
   }
   .z-10 {
     z-index: 10;
@@ -553,9 +562,6 @@
   .h-11 {
     height: calc(var(--spacing) * 11);
   }
-  .h-12 {
-    height: calc(var(--spacing) * 12);
-  }
   .h-14 {
     height: calc(var(--spacing) * 14);
   }
@@ -643,11 +649,11 @@
   .min-h-\[340px\] {
     min-height: 340px;
   }
+  .min-h-dvh {
+    min-height: 100dvh;
+  }
   .min-h-full {
     min-height: 100%;
-  }
-  .min-h-screen {
-    min-height: 100vh;
   }
   .w-1 {
     width: var(--spacing);
@@ -690,9 +696,6 @@
   }
   .w-11 {
     width: calc(var(--spacing) * 11);
-  }
-  .w-12 {
-    width: calc(var(--spacing) * 12);
   }
   .w-14 {
     width: calc(var(--spacing) * 14);
@@ -789,12 +792,20 @@
     --tw-translate-x: calc(var(--spacing) * -8);
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
+  .translate-x-\[6px\] {
+    --tw-translate-x: 6px;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
   .-translate-y-1\/2 {
     --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
   .-translate-y-2 {
     --tw-translate-y: calc(var(--spacing) * -2);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  .translate-y-\[6px\] {
+    --tw-translate-y: 6px;
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
   .rotate-180 {
@@ -1100,12 +1111,6 @@
   .border-neutral-200 {
     border-color: var(--color-neutral-200);
   }
-  .border-rose-500\/40 {
-    border-color: color-mix(in srgb, oklch(64.5% 0.246 16.439) 40%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-rose-500) 40%, transparent);
-    }
-  }
   .border-transparent {
     border-color: transparent;
   }
@@ -1165,9 +1170,6 @@
   }
   .bg-\[\#141414\] {
     background-color: #141414;
-  }
-  .bg-\[\#161616\] {
-    background-color: #161616;
   }
   .bg-\[\#C84B31\] {
     background-color: #C84B31;
@@ -1240,12 +1242,6 @@
   }
   .bg-rose-500 {
     background-color: var(--color-rose-500);
-  }
-  .bg-rose-500\/10 {
-    background-color: color-mix(in srgb, oklch(64.5% 0.246 16.439) 10%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--color-rose-500) 10%, transparent);
-    }
   }
   .bg-transparent {
     background-color: transparent;
@@ -1429,6 +1425,9 @@
   }
   .py-6 {
     padding-block: calc(var(--spacing) * 6);
+  }
+  .py-10 {
+    padding-block: calc(var(--spacing) * 10);
   }
   .py-12 {
     padding-block: calc(var(--spacing) * 12);
@@ -1694,6 +1693,10 @@
     --tw-tracking: 0.14em;
     letter-spacing: 0.14em;
   }
+  .tracking-normal {
+    --tw-tracking: var(--tracking-normal);
+    letter-spacing: var(--tracking-normal);
+  }
   .tracking-tight {
     --tw-tracking: var(--tracking-tight);
     letter-spacing: var(--tracking-tight);
@@ -1762,12 +1765,6 @@
   .text-neutral-800 {
     color: var(--color-neutral-800);
   }
-  .text-rose-300 {
-    color: var(--color-rose-300);
-  }
-  .text-rose-400 {
-    color: var(--color-rose-400);
-  }
   .text-slate-500 {
     color: var(--color-slate-500);
   }
@@ -1791,6 +1788,9 @@
   }
   .lowercase {
     text-transform: lowercase;
+  }
+  .normal-case {
+    text-transform: none;
   }
   .uppercase {
     text-transform: uppercase;
@@ -1826,10 +1826,6 @@
   }
   .opacity-85 {
     opacity: 85%;
-  }
-  .shadow-2xl {
-    --tw-shadow: 0 25px 50px -12px var(--tw-shadow-color, rgb(0 0 0 / 0.25));
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .shadow-\[0_0_24px_rgba\(255\,107\,26\,0\.28\)\] {
     --tw-shadow: 0 0 24px var(--tw-shadow-color, rgba(255,107,26,0.28));
@@ -1988,6 +1984,9 @@
     :is(:where(.group):hover .group-hover\:text-\[\#1C1917\]) {
       color: #1C1917;
     }
+    :is(:where(.group):hover .group-hover\:opacity-75) {
+      opacity: 75%;
+    }
   }
   .selection\:bg-\[\#ff6b1a\] ::selection {
     background-color: #ff6b1a;
@@ -2000,6 +1999,9 @@
   }
   .selection\:text-black::selection {
     color: var(--color-black);
+  }
+  .placeholder\:font-sans::placeholder {
+    font-family: var(--font-sans);
   }
   .placeholder\:text-\[\#78716C\]::placeholder {
     color: #78716C;
@@ -2017,9 +2019,6 @@
     }
     .hover\:border-\[\#E2DDD5\]:hover {
       border-color: #E2DDD5;
-    }
-    .hover\:border-\[\#ff6b1a\]:hover {
-      border-color: #ff6b1a;
     }
     .hover\:border-\[\#ff6b1a\]\/60:hover {
       border-color: color-mix(in oklab, #ff6b1a 60%, transparent);
@@ -2055,9 +2054,6 @@
     .hover\:bg-\[\#F3F0EA\]:hover {
       background-color: #F3F0EA;
     }
-    .hover\:bg-\[\#ff6b1a\]:hover {
-      background-color: #ff6b1a;
-    }
     .hover\:bg-neutral-200:hover {
       background-color: var(--color-neutral-200);
     }
@@ -2080,9 +2076,6 @@
     }
     .hover\:text-\[\#ff6b1a\]:hover {
       color: #ff6b1a;
-    }
-    .hover\:text-black:hover {
-      color: var(--color-black);
     }
     .hover\:text-neutral-200:hover {
       color: var(--color-neutral-200);
@@ -2411,6 +2404,9 @@
     }
     .sm\:text-\[15px\] {
       font-size: 15px;
+    }
+    .sm\:text-\[42px\] {
+      font-size: 42px;
     }
     .sm\:shadow-\[8px_8px_0px_\#DFD9CE\] {
       --tw-shadow: 8px 8px 0px var(--tw-shadow-color, #DFD9CE);
