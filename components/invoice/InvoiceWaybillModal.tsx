@@ -22,18 +22,23 @@ import {
   InvoiceSeedDispatch,
   IssuedInvoiceRecord,
   TaxMode,
+  amountToIndianWords,
   buildInitialLines,
   computeInvoiceTotals,
   computeLineAmounts,
   exportInvoiceWaybillCsv,
+  formatDisplayDate,
+  formatIndianNumber,
+  formatInr,
   generateDocNumber,
+  getDefaultDueIsoDate,
+  getSellerMonogram,
   getTodayIsoDate,
   loadIssuedDocs,
   loadSellerProfile,
   saveIssuedDoc,
   saveSellerProfile,
   suggestHsnForCategory,
-  formatInr,
 } from '@/lib/invoice-waybill';
 
 export interface InvoiceWaybillModalProps {
@@ -50,6 +55,12 @@ export interface InvoiceWaybillModalProps {
 
 type ModalTab = 'compose' | 'preview' | 'history';
 
+const COPY_LABELS: Array<InvoiceDraft['copyLabel']> = [
+  'ORIGINAL',
+  'DUPLICATE',
+  'TRIPLICATE',
+];
+
 function buildInitialDraft(
   docType: InvoiceDocumentType,
   catalog: InvoiceCatalogItem[],
@@ -58,201 +69,413 @@ function buildInitialDraft(
   const seller = loadSellerProfile();
   return {
     docType,
+    copyLabel: 'ORIGINAL',
     docNumber: generateDocNumber(docType),
     issueDate: getTodayIsoDate(),
+    dueDate: getDefaultDueIsoDate(7),
     sellerName: seller.sellerName,
+    sellerMobile: seller.sellerMobile,
     sellerGstin: seller.sellerGstin,
+    sellerPan: seller.sellerPan,
     sellerAddress: seller.sellerAddress,
     buyerName: '',
     buyerGstin: '',
+    buyerPan: '',
     buyerAddress: '',
+    placeOfSupply: '',
     dispatchFrom: seller.dispatchFrom,
     destination: '',
     transporterName: '',
     vehicleNumber: '',
     waybillRef: '',
-    notes: 'Goods checked and dispatched in sound condition.',
-    taxMode: 'CGST_SGST',
+    bankAccountName: seller.bankAccountName,
+    bankIfsc: seller.bankIfsc,
+    bankAccountNo: seller.bankAccountNo,
+    bankName: seller.bankName,
+    receivedAmount: 0,
+    notes:
+      'We declare that this invoice shows the actual price of the goods and services described and that all particulars are true and correct.',
+    taxMode: 'IGST',
     lines: buildInitialLines(catalog, recentDispatches),
   };
 }
 
 /**
- * Pure printable A4 editorial Tax Invoice / Transport Waybill document.
- * Rendered via React JSX (no raw HTML concatenation) and targeted by `@media print`.
+ * Normalizes older persisted invoice records from localStorage so newly added fields
+ * always have safe defaults when reloaded from Issued History.
+ */
+function normalizeDraftRecord(raw: Partial<InvoiceDraft>): InvoiceDraft {
+  return {
+    docType: raw.docType === 'WAYBILL' ? 'WAYBILL' : 'INVOICE',
+    copyLabel:
+      raw.copyLabel === 'DUPLICATE' || raw.copyLabel === 'TRIPLICATE'
+        ? raw.copyLabel
+        : 'ORIGINAL',
+    docNumber: raw.docNumber || generateDocNumber('INVOICE'),
+    issueDate: raw.issueDate || getTodayIsoDate(),
+    dueDate: raw.dueDate || getDefaultDueIsoDate(7),
+    sellerName: raw.sellerName || '',
+    sellerMobile: raw.sellerMobile || '',
+    sellerGstin: raw.sellerGstin || '',
+    sellerPan: raw.sellerPan || '',
+    sellerAddress: raw.sellerAddress || '',
+    buyerName: raw.buyerName || '',
+    buyerGstin: raw.buyerGstin || '',
+    buyerPan: raw.buyerPan || '',
+    buyerAddress: raw.buyerAddress || '',
+    placeOfSupply: raw.placeOfSupply || '',
+    dispatchFrom: raw.dispatchFrom || '',
+    destination: raw.destination || '',
+    transporterName: raw.transporterName || '',
+    vehicleNumber: raw.vehicleNumber || '',
+    waybillRef: raw.waybillRef || '',
+    bankAccountName: raw.bankAccountName || '',
+    bankIfsc: raw.bankIfsc || '',
+    bankAccountNo: raw.bankAccountNo || '',
+    bankName: raw.bankName || '',
+    receivedAmount: Number.isFinite(raw.receivedAmount) ? Number(raw.receivedAmount) : 0,
+    notes:
+      raw.notes ||
+      'We declare that this invoice shows the actual price of the goods and services described and that all particulars are true and correct.',
+    taxMode: raw.taxMode === 'CGST_SGST' ? 'CGST_SGST' : 'IGST',
+    lines: Array.isArray(raw.lines) ? raw.lines : [],
+  };
+}
+
+/**
+ * Printable A4 Tax Invoice / Dispatch Waybill structured directly after the reference PDF:
+ * - Top `TAX INVOICE` + boxed `[ORIGINAL]` tag
+ * - Monogram badge + Seller title, address, Mobile, GSTIN, PAN Number
+ * - Shaded 3-column strip (`Invoice No.`, `Invoice Date`, `Due Date`)
+ * - `BILL TO` block with Buyer Name, Address, GSTIN, PAN Number, Place of Supply
+ * - 6-column table (`ITEMS`, `HSN`, `QTY.`, `RATE`, `TAX` w/ stacked %, `AMOUNT`) + `SUBTOTAL` bar
+ * - Bottom split: Left (`BANK DETAILS` + `TERMS AND CONDITIONS`), Right (Taxable, IGST/CGST+SGST,
+ *   Total Amount, Received Amount, Total Amount in words, Signatory box + label)
  */
 function PrintableDocumentSheet({ draft }: { draft: InvoiceDraft }) {
   const totals = computeInvoiceTotals(draft.lines, draft.taxMode);
   const isWaybill = draft.docType === 'WAYBILL';
+  const monogram = getSellerMonogram(draft.sellerName);
+  const hasTransportMeta = Boolean(
+    draft.destination.trim() ||
+      draft.transporterName.trim() ||
+      draft.vehicleNumber.trim() ||
+      draft.waybillRef.trim()
+  );
 
   return (
-    <div className="bg-[#FAF8F5] text-[#1C1917] border border-[#D8D2C8] p-6 sm:p-8 space-y-6 font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif]">
-      {/* Document Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-[#1C1917]">
-        <div>
-          <p className="font-mono tabular-nums text-[10px] uppercase tracking-[0.14em] text-[#78716C]">
-            {isWaybill ? 'Export / Dispatch Challan & Waybill' : 'Export / Commercial Tax Invoice'}
-          </p>
-          <h3 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-3xl sm:text-4xl text-[#1C1917] leading-tight mt-1">
-            {draft.sellerName || 'Consignor'}
-          </h3>
-          {draft.sellerAddress && (
-            <p className="text-xs text-[#78716C] mt-1 max-w-md">{draft.sellerAddress}</p>
-          )}
-          {draft.sellerGstin && (
-            <p className="font-mono tabular-nums text-[11px] text-[#1C1917] mt-1">
-              GSTIN: {draft.sellerGstin}
-            </p>
-          )}
-        </div>
-
-        <div className="sm:text-right space-y-1 shrink-0 border border-[#E2DDD5] bg-[#F3F0EA] px-4 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
-            {isWaybill ? 'Waybill No.' : 'Invoice No.'}
-          </p>
-          <p className="font-mono tabular-nums text-sm font-semibold text-[#1C1917]">
-            {draft.docNumber}
-          </p>
-          <p className="font-mono tabular-nums text-[11px] text-[#78716C]">
-            Date: <span className="text-[#1C1917]">{draft.issueDate}</span>
-          </p>
-        </div>
+    <div className="bg-[#FAF8F5] text-[#1C1917] border border-[#D8D2C8] p-5 sm:p-8 space-y-5 font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif]">
+      {/* 1. Top Title Tag */}
+      <div className="flex items-center gap-2.5">
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#1C1917]">
+          {isWaybill ? 'DISPATCH WAYBILL' : 'TAX INVOICE'}
+        </span>
+        <span className="px-1.5 py-0.5 border border-[#D8D2C8] bg-[#F3F0EA] font-mono text-[10px] uppercase tracking-[0.08em] text-[#78716C]">
+          {draft.copyLabel}
+        </span>
       </div>
 
-      {/* Consignee & Transport Metadata */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="border border-[#E2DDD5] bg-[#F3F0EA] p-4 space-y-1.5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
-            {isWaybill ? 'Consignee / Ship To' : 'Billed & Shipped To'}
-          </p>
-          <p className="font-[family-name:'Instrument_Serif',Georgia,serif] text-xl text-[#1C1917]">
-            {draft.buyerName || 'Cash / Counter Buyer'}
-          </p>
-          <p className="text-xs text-[#78716C]">
-            {draft.buyerAddress || draft.destination || 'Local delivery / pickup'}
-          </p>
-          {draft.buyerGstin && (
-            <p className="font-mono tabular-nums text-[11px] text-[#1C1917]">
-              GSTIN: {draft.buyerGstin}
-            </p>
-          )}
+      {/* 2. Seller Header Block */}
+      <div className="flex items-start gap-4 pb-4 border-b-2 border-[#1C1917]">
+        {/* Crisp Editorial Monogram Badge */}
+        <div
+          aria-hidden="true"
+          className="h-16 w-16 sm:h-[72px] sm:w-[72px] shrink-0 border border-[#1C1917] bg-[#EFECE6] flex items-center justify-center"
+        >
+          <span className="font-[family-name:'Instrument_Serif',Georgia,serif] text-3xl text-[#1C1917] leading-none">
+            {monogram}
+          </span>
         </div>
 
-        <div className="border border-[#E2DDD5] bg-[#F3F0EA] p-4 space-y-1.5 text-xs">
-          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
-            Logistics &amp; Dispatch
-          </p>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 font-mono tabular-nums text-[11px]">
-            <span className="text-[#78716C]">From:</span>
-            <span className="text-[#1C1917] truncate">{draft.dispatchFrom || '—'}</span>
-            <span className="text-[#78716C]">To:</span>
-            <span className="text-[#1C1917] truncate">{draft.destination || '—'}</span>
-            <span className="text-[#78716C]">Transporter:</span>
-            <span className="text-[#1C1917] truncate">{draft.transporterName || 'Self / Local'}</span>
-            <span className="text-[#78716C]">Vehicle No:</span>
-            <span className="text-[#1C1917] truncate">{draft.vehicleNumber || '—'}</span>
-            <span className="text-[#78716C]">LR / EWB Ref:</span>
-            <span className="text-[#1C1917] truncate">{draft.waybillRef || '—'}</span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <h3 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-3xl sm:text-[34px] text-[#1C1917] leading-[1.06] tracking-[-0.015em]">
+            {draft.sellerName || 'Seller / Consignor Name'}
+          </h3>
+          {draft.sellerAddress && (
+            <p className="text-[11px] sm:text-xs text-[#78716C] leading-snug">
+              {draft.sellerAddress}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[11px] text-[#1C1917]">
+            {draft.sellerMobile && (
+              <span>
+                <strong className="font-semibold">Mobile:</strong>{' '}
+                <span className="font-mono tabular-nums">{draft.sellerMobile}</span>
+              </span>
+            )}
+            {draft.sellerGstin && (
+              <span>
+                <strong className="font-semibold">GSTIN:</strong>{' '}
+                <span className="font-mono tabular-nums">{draft.sellerGstin}</span>
+              </span>
+            )}
+            {draft.sellerPan && (
+              <span>
+                <strong className="font-semibold">PAN Number:</strong>{' '}
+                <span className="font-mono tabular-nums">{draft.sellerPan}</span>
+              </span>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Line Items Table */}
+      {/* 3. Shaded 3-Column Invoice Reference Strip */}
+      <div className="bg-[#EFECE6] border border-[#E2DDD5] px-4 py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+        <div>
+          <span className="font-semibold text-[#1C1917]">
+            {isWaybill ? 'Waybill No.:' : 'Invoice No.:'}
+          </span>{' '}
+          <span className="font-mono tabular-nums text-[#1C1917]">{draft.docNumber}</span>
+        </div>
+        <div className="sm:text-center">
+          <span className="font-semibold text-[#1C1917]">
+            {isWaybill ? 'Dispatch Date:' : 'Invoice Date:'}
+          </span>{' '}
+          <span className="font-mono tabular-nums text-[#1C1917]">
+            {formatDisplayDate(draft.issueDate)}
+          </span>
+        </div>
+        <div className="sm:text-right">
+          <span className="font-semibold text-[#1C1917]">Due Date:</span>{' '}
+          <span className="font-mono tabular-nums text-[#1C1917]">
+            {formatDisplayDate(draft.dueDate)}
+          </span>
+        </div>
+      </div>
+
+      {/* 4. BILL TO (+ Dispatch Details if populated) */}
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 text-xs">
+        <div className={hasTransportMeta ? 'sm:col-span-7 space-y-1' : 'sm:col-span-12 space-y-1'}>
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#78716C]">
+            BILL TO
+          </p>
+          <p className="text-sm font-bold uppercase tracking-[0.01em] text-[#1C1917]">
+            {draft.buyerName || 'Cash / Counter Buyer'}
+          </p>
+          {draft.buyerAddress && (
+            <p className="text-[11px] text-[#78716C] leading-relaxed whitespace-pre-line max-w-md">
+              {draft.buyerAddress}
+            </p>
+          )}
+          <div className="space-y-0.5 pt-0.5 text-[11px] text-[#1C1917]">
+            {draft.buyerGstin && (
+              <p>
+                GSTIN:{' '}
+                <span className="font-mono tabular-nums">{draft.buyerGstin}</span>
+              </p>
+            )}
+            {draft.buyerPan && (
+              <p>
+                PAN Number:{' '}
+                <span className="font-mono tabular-nums">{draft.buyerPan}</span>
+              </p>
+            )}
+            {(draft.placeOfSupply || draft.destination) && (
+              <p>
+                Place of Supply:{' '}
+                <span>{draft.placeOfSupply || draft.destination}</span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        {hasTransportMeta && (
+          <div className="sm:col-span-5 border border-[#E2DDD5] bg-[#F3F0EA] p-3 space-y-1 text-[11px]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
+              WAYBILL / DISPATCH
+            </p>
+            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono tabular-nums">
+              <span className="text-[#78716C]">From:</span>
+              <span className="text-[#1C1917] truncate">{draft.dispatchFrom || '—'}</span>
+              <span className="text-[#78716C]">Destination:</span>
+              <span className="text-[#1C1917] truncate">{draft.destination || '—'}</span>
+              <span className="text-[#78716C]">Transporter:</span>
+              <span className="text-[#1C1917] truncate">{draft.transporterName || '—'}</span>
+              <span className="text-[#78716C]">Vehicle No:</span>
+              <span className="text-[#1C1917] truncate">{draft.vehicleNumber || '—'}</span>
+              {draft.waybillRef && (
+                <>
+                  <span className="text-[#78716C]">EWB / LR:</span>
+                  <span className="text-[#1C1917] truncate">{draft.waybillRef}</span>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 5. 6-Column Line Items Table + SUBTOTAL Row */}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-y border-[#1C1917] text-[10px] font-mono uppercase tracking-[0.08em] text-[#78716C]">
-              <th className="py-2 pr-2 font-normal">#</th>
-              <th className="py-2 pr-3 font-normal">Description / SKU</th>
-              <th className="py-2 pr-3 font-normal">HSN</th>
-              <th className="py-2 pr-3 font-normal text-right">Qty</th>
-              <th className="py-2 pr-3 font-normal text-right">Rate</th>
-              <th className="py-2 pr-3 font-normal text-right">GST</th>
-              <th className="py-2 font-normal text-right">Amount</th>
+            <tr className="border-y-2 border-[#1C1917] text-[10px] font-mono font-semibold uppercase tracking-[0.08em] text-[#1C1917]">
+              <th className="py-2 pr-3 font-semibold">ITEMS</th>
+              <th className="py-2 pr-3 font-semibold">HSN</th>
+              <th className="py-2 pr-3 font-semibold text-right">QTY.</th>
+              <th className="py-2 pr-3 font-semibold text-right">RATE</th>
+              <th className="py-2 pr-3 font-semibold text-right">TAX</th>
+              <th className="py-2 font-semibold text-right">AMOUNT</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E2DDD5] text-xs">
-            {draft.lines.map((line, index) => {
-              const { total } = computeLineAmounts(line);
+            {draft.lines.map((line) => {
+              const { taxAmount, total } = computeLineAmounts(line);
               return (
                 <tr key={line.id}>
-                  <td className="py-2.5 pr-2 font-mono tabular-nums text-[11px] text-[#78716C]">
-                    {String(index + 1).padStart(2, '0')}
+                  <td className="py-2.5 pr-3 align-top">
+                    <p className="font-medium text-[#1C1917] uppercase">{line.name}</p>
+                    {line.sku && (
+                      <p className="font-mono tabular-nums text-[10px] text-[#78716C]">
+                        {line.sku}
+                      </p>
+                    )}
                   </td>
-                  <td className="py-2.5 pr-3">
-                    <p className="font-medium text-[#1C1917]">{line.name}</p>
-                    <p className="font-mono tabular-nums text-[10px] text-[#78716C]">
-                      {line.sku}
-                    </p>
-                  </td>
-                  <td className="py-2.5 pr-3 font-mono tabular-nums text-[11px] text-[#78716C]">
+                  <td className="py-2.5 pr-3 align-top font-mono tabular-nums text-[11px] text-[#78716C] whitespace-nowrap">
                     {line.hsn || '—'}
                   </td>
-                  <td className="py-2.5 pr-3 font-mono tabular-nums text-right whitespace-nowrap">
-                    {line.qty} {line.unit}
+                  <td className="py-2.5 pr-3 align-top font-mono tabular-nums text-right whitespace-nowrap text-[#1C1917]">
+                    {line.qty} {line.unit.toUpperCase()}
                   </td>
-                  <td className="py-2.5 pr-3 font-mono tabular-nums text-right whitespace-nowrap">
-                    {formatInr(line.unitPrice)}
+                  <td className="py-2.5 pr-3 align-top font-mono tabular-nums text-right whitespace-nowrap text-[#1C1917]">
+                    {formatIndianNumber(line.unitPrice)}
                   </td>
-                  <td className="py-2.5 pr-3 font-mono tabular-nums text-right whitespace-nowrap text-[#78716C]">
-                    {line.gstRate}%
+                  <td className="py-2.5 pr-3 align-top font-mono tabular-nums text-right whitespace-nowrap">
+                    <span className="block text-[#1C1917]">
+                      {formatIndianNumber(taxAmount)}
+                    </span>
+                    <span className="block text-[10px] text-[#78716C]">
+                      ({line.gstRate}%)
+                    </span>
                   </td>
-                  <td className="py-2.5 font-mono tabular-nums text-right font-medium text-[#1C1917] whitespace-nowrap">
-                    {formatInr(total)}
+                  <td className="py-2.5 align-top font-mono tabular-nums text-right font-medium text-[#1C1917] whitespace-nowrap">
+                    {formatIndianNumber(total)}
                   </td>
                 </tr>
               );
             })}
           </tbody>
+          <tfoot>
+            <tr className="border-y-2 border-[#1C1917] text-xs font-mono tabular-nums font-semibold text-[#1C1917]">
+              <td className="py-2 pr-3 font-sans uppercase tracking-[0.04em]">SUBTOTAL</td>
+              <td className="py-2 pr-3" />
+              <td className="py-2 pr-3 text-right">{totals.totalQty}</td>
+              <td className="py-2 pr-3" />
+              <td className="py-2 pr-3 text-right whitespace-nowrap">
+                {formatInr(totals.totalTax)}
+              </td>
+              <td className="py-2 text-right whitespace-nowrap">
+                {formatInr(totals.grandTotal)}
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
 
-      {/* Totals & Signatures Footer */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pt-4 border-t border-[#E2DDD5]">
-        <div className="space-y-2 max-w-sm">
-          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#78716C]">
-            Declaration &amp; Notes
-          </p>
-          <p className="text-[11px] text-[#78716C] leading-relaxed">
-            {draft.notes || 'Certified true and correct dispatch particulars.'}
-          </p>
-          <div className="pt-4">
-            <div className="w-44 border-b border-[#1C1917]" />
-            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#78716C] mt-1">
-              Authorized Signatory
+      {/* 6. Bottom Split: Bank + Terms (Left) | Tax Summary + Words + Signatory Box (Right) */}
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 pt-1 text-xs">
+        {/* Left: Bank Details & Terms */}
+        <div className="sm:col-span-6 space-y-5">
+          <div className="space-y-1.5">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#1C1917]">
+              BANK DETAILS
+            </p>
+            <div className="grid grid-cols-[100px_1fr] gap-y-1 text-[11px]">
+              <span className="text-[#78716C]">Name:</span>
+              <span className="font-medium text-[#1C1917] uppercase">
+                {draft.bankAccountName || draft.sellerName || '—'}
+              </span>
+              <span className="text-[#78716C]">IFSC Code:</span>
+              <span className="font-mono tabular-nums text-[#1C1917]">
+                {draft.bankIfsc || '—'}
+              </span>
+              <span className="text-[#78716C]">Account No:</span>
+              <span className="font-mono tabular-nums text-[#1C1917]">
+                {draft.bankAccountNo || '—'}
+              </span>
+              <span className="text-[#78716C]">Bank:</span>
+              <span className="text-[#1C1917]">{draft.bankName || '—'}</span>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#1C1917]">
+              TERMS AND CONDITIONS
+            </p>
+            <p className="text-[11px] text-[#78716C] leading-relaxed max-w-sm">
+              {draft.notes ||
+                'We declare that this invoice shows the actual price of the goods and services described and that all particulars are true and correct.'}
             </p>
           </div>
         </div>
 
-        <div className="w-full sm:w-64 border border-[#D8D2C8] bg-[#F3F0EA] p-4 space-y-1.5 font-mono tabular-nums text-xs">
-          <div className="flex justify-between text-[#78716C]">
-            <span>Total Units</span>
-            <span className="text-[#1C1917]">{totals.totalQty}</span>
-          </div>
-          <div className="flex justify-between text-[#78716C]">
-            <span>Taxable Value</span>
-            <span className="text-[#1C1917]">{formatInr(totals.subtotal)}</span>
-          </div>
-          {draft.taxMode === 'CGST_SGST' ? (
-            <>
-              <div className="flex justify-between text-[#78716C]">
-                <span>CGST</span>
-                <span className="text-[#1C1917]">{formatInr(totals.cgst)}</span>
-              </div>
-              <div className="flex justify-between text-[#78716C]">
-                <span>SGST</span>
-                <span className="text-[#1C1917]">{formatInr(totals.sgst)}</span>
-              </div>
-            </>
-          ) : (
-            <div className="flex justify-between text-[#78716C]">
-              <span>IGST</span>
-              <span className="text-[#1C1917]">{formatInr(totals.igst)}</span>
+        {/* Right: Tax Breakdown, Total in Words & Signature Stamp Box */}
+        <div className="sm:col-span-6 space-y-4">
+          <div className="space-y-1.5 font-mono tabular-nums text-xs">
+            <div className="flex justify-between text-[#1C1917]">
+              <span className="font-sans">Taxable Amount</span>
+              <span>{formatInr(totals.subtotal)}</span>
             </div>
-          )}
-          <div className="flex justify-between pt-2 border-t border-[#1C1917] text-sm font-semibold text-[#1C1917]">
-            <span>Grand Total</span>
-            <span>{formatInr(totals.grandTotal)}</span>
+
+            {draft.taxMode === 'CGST_SGST' ? (
+              <>
+                <div className="flex justify-between text-[#1C1917]">
+                  <span className="font-sans">
+                    CGST
+                    {totals.singleGstRate !== null
+                      ? ` @${totals.singleGstRate / 2}%`
+                      : ''}
+                  </span>
+                  <span>{formatInr(totals.cgst)}</span>
+                </div>
+                <div className="flex justify-between text-[#1C1917]">
+                  <span className="font-sans">
+                    SGST
+                    {totals.singleGstRate !== null
+                      ? ` @${totals.singleGstRate / 2}%`
+                      : ''}
+                  </span>
+                  <span>{formatInr(totals.sgst)}</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex justify-between text-[#1C1917]">
+                <span className="font-sans">
+                  IGST{totals.singleGstRate !== null ? ` @${totals.singleGstRate}%` : ''}
+                </span>
+                <span>{formatInr(totals.igst)}</span>
+              </div>
+            )}
+
+            <div className="flex justify-between py-2 border-y border-[#1C1917] font-semibold text-sm text-[#1C1917]">
+              <span className="font-sans">Total Amount</span>
+              <span>{formatInr(totals.grandTotal)}</span>
+            </div>
+
+            <div className="flex justify-between text-[#78716C] pt-0.5">
+              <span className="font-sans">Received Amount</span>
+              <span className="text-[#1C1917]">
+                {formatInr(Math.max(0, draft.receivedAmount || 0))}
+              </span>
+            </div>
+          </div>
+
+          <div className="text-right space-y-0.5">
+            <p className="text-[11px] font-semibold text-[#1C1917]">
+              Total Amount (in words)
+            </p>
+            <p className="text-xs text-[#1C1917] leading-snug">
+              {amountToIndianWords(totals.grandTotal)}
+            </p>
+          </div>
+
+          <div className="pt-1 flex flex-col items-end">
+            <div className="w-full max-w-[260px] h-[72px] border border-[#1C1917] bg-[#FAF8F5]" />
+            <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#1C1917] mt-1.5 text-right">
+              AUTHORISED SIGNATORY FOR
+            </p>
+            <p className="text-[11px] text-[#78716C] text-right">
+              {draft.sellerName || 'Consignor'}
+            </p>
           </div>
         </div>
       </div>
@@ -262,8 +485,8 @@ function PrintableDocumentSheet({ draft }: { draft: InvoiceDraft }) {
 
 /**
  * Interactive Tax Invoice & Export Waybill Modal following AGENTS.md ("Warm Paper & Editorial Craft").
- * Supports printing/saving A4 PDF via native `@media print`, formula-safe CSV export,
- * saved seller profile defaults, issued document history, and optional stock deduction.
+ * Renders the reference invoice structure with Indian currency grouping, amount-in-words,
+ * bank details, HSN/Qty/Rate/Tax/Amount columns, `@media print` A4 output, and safe CSV export.
  */
 export function InvoiceWaybillModal({
   isOpen,
@@ -283,7 +506,6 @@ export function InvoiceWaybillModal({
   const [statusError, setStatusError] = useState<string | null>(null);
   const [issuing, setIssuing] = useState(false);
 
-  // Re-initialize fresh draft when opened so catalog rates & recent dispatches stay current
   useEffect(() => {
     if (!isOpen) return;
     queueMicrotask(() => {
@@ -321,10 +543,16 @@ export function InvoiceWaybillModal({
 
   const handleSaveSellerDefaults = () => {
     saveSellerProfile({
-      sellerName: draft.sellerName.trim() || 'TalkStock Provision',
+      sellerName: draft.sellerName.trim() || 'TalkStock Provision & Wholesale',
+      sellerMobile: draft.sellerMobile.trim(),
       sellerGstin: draft.sellerGstin.trim(),
+      sellerPan: draft.sellerPan.trim(),
       sellerAddress: draft.sellerAddress.trim(),
       dispatchFrom: draft.dispatchFrom.trim(),
+      bankAccountName: draft.bankAccountName.trim(),
+      bankIfsc: draft.bankIfsc.trim(),
+      bankAccountNo: draft.bankAccountNo.trim(),
+      bankName: draft.bankName.trim(),
     });
     setProfileSaved(true);
     window.setTimeout(() => setProfileSaved(false), 2200);
@@ -343,9 +571,9 @@ export function InvoiceWaybillModal({
             name: 'Custom Export Item',
             hsn: '2106',
             qty: 1,
-            unit: 'units',
+            unit: 'NOS',
             unitPrice: 100,
-            gstRate: 5,
+            gstRate: 18,
           },
         ],
       }));
@@ -396,7 +624,7 @@ export function InvoiceWaybillModal({
         return `Quantity for "${line.name}" must be greater than 0.`;
       }
       if (!Number.isFinite(line.unitPrice) || line.unitPrice < 0) {
-        return `Unit rate for "${line.name}" must be 0 or greater.`;
+        return `Rate for "${line.name}" must be 0 or greater.`;
       }
     }
     return null;
@@ -408,8 +636,12 @@ export function InvoiceWaybillModal({
       docType: draft.docType,
       docNumber: draft.docNumber,
       issueDate: draft.issueDate,
-      buyerName: draft.buyerName.trim() || 'Counter / Cash Buyer',
-      destination: draft.destination.trim() || draft.dispatchFrom.trim() || 'Local',
+      buyerName: draft.buyerName.trim() || 'Cash / Counter Buyer',
+      destination:
+        draft.placeOfSupply.trim() ||
+        draft.destination.trim() ||
+        draft.dispatchFrom.trim() ||
+        'Local',
       itemCount: draft.lines.length,
       totalQty: totals.totalQty,
       grandTotal: totals.grandTotal,
@@ -461,7 +693,7 @@ export function InvoiceWaybillModal({
   };
 
   const handleLoadRecord = (record: IssuedInvoiceRecord) => {
-    setDraft(record.draft);
+    setDraft(normalizeDraftRecord(record.draft));
     setActiveTab('preview');
     setStatusError(null);
   };
@@ -519,11 +751,30 @@ export function InvoiceWaybillModal({
                     id="invoice-modal-title"
                     className="font-[family-name:'Instrument_Serif',Georgia,serif] text-2xl sm:text-3xl text-[#1C1917] leading-tight mt-0.5"
                   >
-                    Export Invoice &amp; Waybill
+                    Tax Invoice &amp; Waybill
                   </h2>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+                  {/* Copy Label */}
+                  <select
+                    aria-label="Invoice copy label"
+                    value={draft.copyLabel}
+                    onChange={(e) =>
+                      setDraft((p) => ({
+                        ...p,
+                        copyLabel: e.target.value as InvoiceDraft['copyLabel'],
+                      }))
+                    }
+                    className="px-2 py-1 text-[10px] font-mono uppercase bg-[#F3F0EA] border border-[#D8D2C8] text-[#1C1917]"
+                  >
+                    {COPY_LABELS.map((label) => (
+                      <option key={label} value={label}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+
                   {/* Document Type Switch */}
                   <div className="inline-flex border border-[#D8D2C8] bg-[#F3F0EA] p-0.5">
                     <button
@@ -569,7 +820,7 @@ export function InvoiceWaybillModal({
                   {(
                     [
                       ['compose', '1. Compose'],
-                      ['preview', '2. Preview Sheet'],
+                      ['preview', '2. Preview Invoice'],
                       ['history', `3. Issued (${issuedDocs.length})`],
                     ] as Array<[ModalTab, string]>
                   ).map(([tabKey, label]) => (
@@ -606,13 +857,13 @@ export function InvoiceWaybillModal({
 
                 {activeTab === 'compose' && (
                   <div className="space-y-5">
-                    {/* Party & Transport Grid */}
+                    {/* Seller & Bank Details vs Buyer & Dates */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Seller / Consignor */}
+                      {/* Seller & Bank Card */}
                       <section className="p-4 bg-[#EFECE6] border border-[#D8D2C8] space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
-                            Consignor (Seller)
+                            Seller &amp; Bank Details
                           </span>
                           <button
                             type="button"
@@ -625,52 +876,156 @@ export function InvoiceWaybillModal({
                         </div>
 
                         <div className="space-y-2">
-                          <input
-                            type="text"
-                            value={draft.sellerName}
-                            onChange={(e) =>
-                              setDraft((p) => ({ ...p, sellerName: e.target.value }))
-                            }
-                            placeholder="Shop / Business Name"
-                            className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
-                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={draft.sellerName}
+                              onChange={(e) =>
+                                setDraft((p) => ({ ...p, sellerName: e.target.value }))
+                              }
+                              placeholder="Business / Shop Name"
+                              className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                            />
+                            <input
+                              type="text"
+                              value={draft.sellerMobile}
+                              onChange={(e) =>
+                                setDraft((p) => ({ ...p, sellerMobile: e.target.value }))
+                              }
+                              placeholder="Mobile No."
+                              className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                            />
+                          </div>
+
                           <div className="grid grid-cols-2 gap-2">
                             <input
                               type="text"
                               value={draft.sellerGstin}
                               onChange={(e) =>
-                                setDraft((p) => ({ ...p, sellerGstin: e.target.value.toUpperCase() }))
+                                setDraft((p) => ({
+                                  ...p,
+                                  sellerGstin: e.target.value.toUpperCase(),
+                                }))
                               }
-                              placeholder="Seller GSTIN (opt)"
+                              placeholder="Seller GSTIN"
                               className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
                             />
                             <input
-                              type="date"
-                              value={draft.issueDate}
+                              type="text"
+                              value={draft.sellerPan}
                               onChange={(e) =>
-                                setDraft((p) => ({ ...p, issueDate: e.target.value }))
+                                setDraft((p) => ({
+                                  ...p,
+                                  sellerPan: e.target.value.toUpperCase(),
+                                }))
                               }
+                              placeholder="Seller PAN Number"
                               className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
                             />
                           </div>
+
                           <input
                             type="text"
                             value={draft.sellerAddress}
                             onChange={(e) =>
                               setDraft((p) => ({ ...p, sellerAddress: e.target.value }))
                             }
-                            placeholder="Seller Address"
+                            placeholder="Seller Address (Street, City, State, PIN)"
                             className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
                           />
+
+                          <div className="pt-2 border-t border-[#D8D2C8] grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={draft.bankAccountName}
+                              onChange={(e) =>
+                                setDraft((p) => ({ ...p, bankAccountName: e.target.value }))
+                              }
+                              placeholder="Bank A/c Name"
+                              className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                            />
+                            <input
+                              type="text"
+                              value={draft.bankIfsc}
+                              onChange={(e) =>
+                                setDraft((p) => ({
+                                  ...p,
+                                  bankIfsc: e.target.value.toUpperCase(),
+                                }))
+                              }
+                              placeholder="IFSC Code"
+                              className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                            />
+                            <input
+                              type="text"
+                              value={draft.bankAccountNo}
+                              onChange={(e) =>
+                                setDraft((p) => ({ ...p, bankAccountNo: e.target.value }))
+                              }
+                              placeholder="Account No."
+                              className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                            />
+                            <input
+                              type="text"
+                              value={draft.bankName}
+                              onChange={(e) =>
+                                setDraft((p) => ({ ...p, bankName: e.target.value }))
+                              }
+                              placeholder="Bank & Branch"
+                              className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                            />
+                          </div>
                         </div>
                       </section>
 
-                      {/* Buyer & Transport Waybill Metadata */}
+                      {/* Bill To & Dates & Waybill */}
                       <section className="p-4 bg-[#F3F0EA] border border-[#E2DDD5] space-y-3">
                         <span className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
-                          Consignee &amp; Transport Waybill
+                          Bill To, Dates &amp; Logistics
                         </span>
                         <div className="space-y-2">
+                          <div className="grid grid-cols-3 gap-2">
+                            <label className="block">
+                              <span className="block text-[9px] font-mono uppercase text-[#78716C] mb-0.5">
+                                {draft.docType === 'WAYBILL' ? 'Waybill No.' : 'Invoice No.'}
+                              </span>
+                              <input
+                                type="text"
+                                value={draft.docNumber}
+                                onChange={(e) =>
+                                  setDraft((p) => ({ ...p, docNumber: e.target.value }))
+                                }
+                                className="w-full px-2 py-1 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917]"
+                              />
+                            </label>
+                            <label className="block">
+                              <span className="block text-[9px] font-mono uppercase text-[#78716C] mb-0.5">
+                                Invoice Date
+                              </span>
+                              <input
+                                type="date"
+                                value={draft.issueDate}
+                                onChange={(e) =>
+                                  setDraft((p) => ({ ...p, issueDate: e.target.value }))
+                                }
+                                className="w-full px-2 py-1 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917]"
+                              />
+                            </label>
+                            <label className="block">
+                              <span className="block text-[9px] font-mono uppercase text-[#78716C] mb-0.5">
+                                Due Date
+                              </span>
+                              <input
+                                type="date"
+                                value={draft.dueDate}
+                                onChange={(e) =>
+                                  setDraft((p) => ({ ...p, dueDate: e.target.value }))
+                                }
+                                className="w-full px-2 py-1 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917]"
+                              />
+                            </label>
+                          </div>
+
                           <div className="grid grid-cols-2 gap-2">
                             <input
                               type="text"
@@ -683,43 +1038,61 @@ export function InvoiceWaybillModal({
                             />
                             <input
                               type="text"
-                              value={draft.buyerGstin}
+                              value={draft.placeOfSupply}
                               onChange={(e) =>
-                                setDraft((p) => ({ ...p, buyerGstin: e.target.value.toUpperCase() }))
+                                setDraft((p) => ({ ...p, placeOfSupply: e.target.value }))
                               }
-                              placeholder="Buyer GSTIN (opt)"
-                              className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                              placeholder="Place of Supply (State)"
+                              className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
                             />
                           </div>
+
                           <div className="grid grid-cols-2 gap-2">
                             <input
                               type="text"
-                              value={draft.dispatchFrom}
+                              value={draft.buyerGstin}
                               onChange={(e) =>
-                                setDraft((p) => ({ ...p, dispatchFrom: e.target.value }))
+                                setDraft((p) => ({
+                                  ...p,
+                                  buyerGstin: e.target.value.toUpperCase(),
+                                }))
                               }
-                              placeholder="Dispatch From"
-                              className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                              placeholder="Buyer GSTIN"
+                              className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
                             />
+                            <input
+                              type="text"
+                              value={draft.buyerPan}
+                              onChange={(e) =>
+                                setDraft((p) => ({
+                                  ...p,
+                                  buyerPan: e.target.value.toUpperCase(),
+                                }))
+                              }
+                              placeholder="Buyer PAN Number"
+                              className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                            />
+                          </div>
+
+                          <input
+                            type="text"
+                            value={draft.buyerAddress}
+                            onChange={(e) =>
+                              setDraft((p) => ({ ...p, buyerAddress: e.target.value }))
+                            }
+                            placeholder="Buyer Address (Plot, Street, City, State, PIN)"
+                            className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                          />
+
+                          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#E2DDD5]">
                             <input
                               type="text"
                               value={draft.destination}
                               onChange={(e) =>
                                 setDraft((p) => ({ ...p, destination: e.target.value }))
                               }
-                              placeholder="Destination / Port / City"
-                              className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
-                            />
-                          </div>
-                          <div className="grid grid-cols-3 gap-2">
-                            <input
-                              type="text"
-                              value={draft.transporterName}
-                              onChange={(e) =>
-                                setDraft((p) => ({ ...p, transporterName: e.target.value }))
-                              }
-                              placeholder="Transporter"
-                              className="w-full px-2 py-1.5 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                              placeholder="Destination (opt)"
+                              className="w-full px-2 py-1 text-xs bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917]"
                             />
                             <input
                               type="text"
@@ -730,8 +1103,8 @@ export function InvoiceWaybillModal({
                                   vehicleNumber: e.target.value.toUpperCase(),
                                 }))
                               }
-                              placeholder="Vehicle No."
-                              className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                              placeholder="Vehicle No. (opt)"
+                              className="w-full px-2 py-1 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917]"
                             />
                             <input
                               type="text"
@@ -739,8 +1112,8 @@ export function InvoiceWaybillModal({
                               onChange={(e) =>
                                 setDraft((p) => ({ ...p, waybillRef: e.target.value }))
                               }
-                              placeholder="EWB / LR No."
-                              className="w-full px-2 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                              placeholder="EWB / LR No. (opt)"
+                              className="w-full px-2 py-1 text-xs font-mono bg-[#FAF8F5] border border-[#D8D2C8] text-[#1C1917]"
                             />
                           </div>
                         </div>
@@ -750,9 +1123,9 @@ export function InvoiceWaybillModal({
                     {/* Line Items Builder */}
                     <section className="border border-[#E2DDD5] bg-[#FAF8F5] p-4 space-y-3">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-[#E2DDD5]">
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2.5">
                           <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
-                            Export Line Items ({draft.lines.length})
+                            Items ({draft.lines.length})
                           </span>
                           <select
                             aria-label="Tax mode"
@@ -762,9 +1135,26 @@ export function InvoiceWaybillModal({
                             }
                             className="px-2 py-1 text-[11px] font-mono bg-[#F3F0EA] border border-[#D8D2C8] text-[#1C1917]"
                           >
-                            <option value="CGST_SGST">Intra-state (CGST + SGST)</option>
-                            <option value="IGST">Inter-state / Export (IGST)</option>
+                            <option value="IGST">IGST</option>
+                            <option value="CGST_SGST">CGST + SGST</option>
                           </select>
+
+                          <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#78716C]">
+                            <span>Received ₹</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={draft.receivedAmount}
+                              onChange={(e) =>
+                                setDraft((p) => ({
+                                  ...p,
+                                  receivedAmount: Number(e.target.value) || 0,
+                                }))
+                              }
+                              className="w-24 px-2 py-0.5 text-xs font-mono tabular-nums bg-[#F3F0EA] border border-[#D8D2C8] text-[#1C1917]"
+                            />
+                          </label>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -793,12 +1183,12 @@ export function InvoiceWaybillModal({
 
                       {draft.lines.length === 0 ? (
                         <p className="text-xs text-[#78716C] py-6 text-center bg-[#F3F0EA] border border-[#E2DDD5]">
-                          No items added yet. Pick a catalog product above to add a dispatch line.
+                          No items added yet. Pick a catalog product above to add a line item.
                         </p>
                       ) : (
                         <div className="space-y-2.5">
                           {draft.lines.map((line) => {
-                            const { total } = computeLineAmounts(line);
+                            const { taxAmount, total } = computeLineAmounts(line);
                             return (
                               <div
                                 key={line.id}
@@ -890,11 +1280,16 @@ export function InvoiceWaybillModal({
                                   </button>
                                 </div>
 
-                                <div className="col-span-2 sm:col-span-12 flex justify-end font-mono tabular-nums text-[11px] text-[#78716C]">
-                                  Line Total:{' '}
-                                  <strong className="ml-1.5 text-[#1C1917]">
-                                    {formatInr(total)}
-                                  </strong>
+                                <div className="col-span-2 sm:col-span-12 flex justify-between font-mono tabular-nums text-[11px] text-[#78716C]">
+                                  <span>
+                                    Tax ({line.gstRate}%): {formatInr(taxAmount)}
+                                  </span>
+                                  <span>
+                                    Amount:{' '}
+                                    <strong className="text-[#1C1917]">
+                                      {formatInr(total)}
+                                    </strong>
+                                  </span>
                                 </div>
                               </div>
                             );
@@ -903,19 +1298,33 @@ export function InvoiceWaybillModal({
                       )}
                     </section>
 
-                    {onDeductStock && (
-                      <label className="flex items-center gap-2.5 p-3 bg-[#EFECE6] border border-[#D8D2C8] cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={deductStockOnIssue}
-                          onChange={(e) => setDeductStockOnIssue(e.target.checked)}
-                          className="h-3.5 w-3.5 accent-[#1C1917] cursor-pointer"
-                        />
-                        <span className="text-xs text-[#1C1917]">
-                          Also deduct exported quantities from active inventory ledger when printing
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <label className="block">
+                        <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-[#78716C] mb-1">
+                          Terms and Conditions
                         </span>
+                        <input
+                          type="text"
+                          value={draft.notes}
+                          onChange={(e) => setDraft((p) => ({ ...p, notes: e.target.value }))}
+                          className="w-full px-3 py-2 text-xs bg-[#F3F0EA] border border-[#E2DDD5] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                        />
                       </label>
-                    )}
+
+                      {onDeductStock && (
+                        <label className="flex items-center gap-2.5 p-3 bg-[#EFECE6] border border-[#D8D2C8] cursor-pointer select-none self-end">
+                          <input
+                            type="checkbox"
+                            checked={deductStockOnIssue}
+                            onChange={(e) => setDeductStockOnIssue(e.target.checked)}
+                            className="h-3.5 w-3.5 accent-[#1C1917] cursor-pointer"
+                          />
+                          <span className="text-xs text-[#1C1917]">
+                            Also deduct exported quantities from inventory when printing
+                          </span>
+                        </label>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -975,7 +1384,7 @@ export function InvoiceWaybillModal({
               {/* Modal Footer Actions */}
               <footer className="px-4 sm:px-6 py-3.5 border-t border-[#E2DDD5] bg-[#F3F0EA] flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div className="font-mono tabular-nums text-xs text-[#78716C]">
-                  {draft.lines.length} item(s) · Grand Total{' '}
+                  {draft.lines.length} item(s) · Total Amount{' '}
                   <strong className="text-[#1C1917]">{formatInr(totals.grandTotal)}</strong>
                 </div>
 

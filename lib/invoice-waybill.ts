@@ -33,26 +33,43 @@ export interface InvoiceLineItem {
 
 export interface SellerProfile {
   sellerName: string;
+  sellerMobile: string;
   sellerGstin: string;
+  sellerPan: string;
   sellerAddress: string;
   dispatchFrom: string;
+  bankAccountName: string;
+  bankIfsc: string;
+  bankAccountNo: string;
+  bankName: string;
 }
 
 export interface InvoiceDraft {
   docType: InvoiceDocumentType;
+  copyLabel: 'ORIGINAL' | 'DUPLICATE' | 'TRIPLICATE';
   docNumber: string;
   issueDate: string;
+  dueDate: string;
   sellerName: string;
+  sellerMobile: string;
   sellerGstin: string;
+  sellerPan: string;
   sellerAddress: string;
   buyerName: string;
   buyerGstin: string;
+  buyerPan: string;
   buyerAddress: string;
+  placeOfSupply: string;
   dispatchFrom: string;
   destination: string;
   transporterName: string;
   vehicleNumber: string;
   waybillRef: string;
+  bankAccountName: string;
+  bankIfsc: string;
+  bankAccountNo: string;
+  bankName: string;
+  receivedAmount: number;
   notes: string;
   taxMode: TaxMode;
   lines: InvoiceLineItem[];
@@ -77,9 +94,15 @@ export const ISSUED_DOCS_KEY = 'talkstock-issued-docs-v1';
 
 export const DEFAULT_SELLER_PROFILE: SellerProfile = {
   sellerName: 'TalkStock Provision & Wholesale',
+  sellerMobile: '',
   sellerGstin: '',
+  sellerPan: '',
   sellerAddress: 'Main Bazaar Market, Ledger Godown #02',
   dispatchFrom: 'Local Warehouse',
+  bankAccountName: '',
+  bankIfsc: '',
+  bankAccountNo: '',
+  bankName: '',
 };
 
 export const GST_RATE_OPTIONS = [0, 5, 12, 18, 28] as const;
@@ -97,6 +120,28 @@ export function getTodayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+export function getDefaultDueIsoDate(days = 7): string {
+  const target = new Date();
+  target.setDate(target.getDate() + days);
+  return target.toISOString().slice(0, 10);
+}
+
+export function formatDisplayDate(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((isoDate || '').trim());
+  if (!match) return isoDate || '—';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function getSellerMonogram(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return 'TS';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
 export function loadSellerProfile(): SellerProfile {
   if (typeof window === 'undefined') return DEFAULT_SELLER_PROFILE;
   try {
@@ -108,8 +153,12 @@ export function loadSellerProfile(): SellerProfile {
         typeof parsed.sellerName === 'string' && parsed.sellerName.trim()
           ? parsed.sellerName.slice(0, 120)
           : DEFAULT_SELLER_PROFILE.sellerName,
+      sellerMobile:
+        typeof parsed.sellerMobile === 'string' ? parsed.sellerMobile.slice(0, 25) : '',
       sellerGstin:
         typeof parsed.sellerGstin === 'string' ? parsed.sellerGstin.slice(0, 20) : '',
+      sellerPan:
+        typeof parsed.sellerPan === 'string' ? parsed.sellerPan.slice(0, 15) : '',
       sellerAddress:
         typeof parsed.sellerAddress === 'string'
           ? parsed.sellerAddress.slice(0, 240)
@@ -118,6 +167,16 @@ export function loadSellerProfile(): SellerProfile {
         typeof parsed.dispatchFrom === 'string'
           ? parsed.dispatchFrom.slice(0, 120)
           : DEFAULT_SELLER_PROFILE.dispatchFrom,
+      bankAccountName:
+        typeof parsed.bankAccountName === 'string'
+          ? parsed.bankAccountName.slice(0, 120)
+          : '',
+      bankIfsc:
+        typeof parsed.bankIfsc === 'string' ? parsed.bankIfsc.slice(0, 20) : '',
+      bankAccountNo:
+        typeof parsed.bankAccountNo === 'string' ? parsed.bankAccountNo.slice(0, 40) : '',
+      bankName:
+        typeof parsed.bankName === 'string' ? parsed.bankName.slice(0, 120) : '',
     };
   } catch {
     return DEFAULT_SELLER_PROFILE;
@@ -246,12 +305,16 @@ export function computeInvoiceTotals(lines: InvoiceLineItem[], taxMode: TaxMode)
   let subtotal = 0;
   let totalTax = 0;
   let totalQty = 0;
+  const gstRatesPresent = new Set<number>();
 
   for (const line of lines) {
     const { taxable, taxAmount } = computeLineAmounts(line);
     subtotal += taxable;
     totalTax += taxAmount;
     totalQty += Math.max(0, Number.isFinite(line.qty) ? line.qty : 0);
+    if (taxAmount > 0 && Number.isFinite(line.gstRate)) {
+      gstRatesPresent.add(line.gstRate);
+    }
   }
 
   subtotal = Number(subtotal.toFixed(2));
@@ -260,6 +323,7 @@ export function computeInvoiceTotals(lines: InvoiceLineItem[], taxMode: TaxMode)
   const sgst = taxMode === 'CGST_SGST' ? Number((totalTax - cgst).toFixed(2)) : 0;
   const igst = taxMode === 'IGST' ? totalTax : 0;
   const grandTotal = Number((subtotal + totalTax).toFixed(2));
+  const singleGstRate = gstRatesPresent.size === 1 ? Array.from(gstRatesPresent)[0] : null;
 
   return {
     subtotal,
@@ -269,16 +333,108 @@ export function computeInvoiceTotals(lines: InvoiceLineItem[], taxMode: TaxMode)
     igst,
     grandTotal,
     totalQty: Number(totalQty.toFixed(3)),
+    singleGstRate,
   };
 }
 
-export function formatInr(amount: number): string {
+/**
+ * Formats numbers in standard Indian grouping (`1,16,348`), showing decimals only when non-zero.
+ */
+export function formatIndianNumber(amount: number): string {
+  const clean = Number.isFinite(amount) ? amount : 0;
+  const hasDecimals = Math.abs(clean - Math.round(clean)) > 0.001;
   return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: hasDecimals ? 2 : 0,
+  }).format(clean);
+}
+
+export function formatInr(amount: number): string {
+  return `₹ ${formatIndianNumber(amount)}`;
+}
+
+const ONES = [
+  '',
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+  'Eleven',
+  'Twelve',
+  'Thirteen',
+  'Fourteen',
+  'Fifteen',
+  'Sixteen',
+  'Seventeen',
+  'Eighteen',
+  'Nineteen',
+];
+
+const TENS = [
+  '',
+  '',
+  'Twenty',
+  'Thirty',
+  'Forty',
+  'Fifty',
+  'Sixty',
+  'SevenTy',
+  'Eighty',
+  'Ninety',
+].map((t) => (t === 'SevenTy' ? 'Seventy' : t));
+
+function twoDigitsToWords(n: number): string {
+  if (n < 20) return ONES[n] || '';
+  const tens = TENS[Math.floor(n / 10)] || '';
+  const ones = ONES[n % 10] || '';
+  return ones ? `${tens} ${ones}` : tens;
+}
+
+function belowThousandToWords(n: number): string {
+  const hundreds = Math.floor(n / 100);
+  const rem = n % 100;
+  const parts: string[] = [];
+  if (hundreds > 0) parts.push(`${ONES[hundreds]} Hundred`);
+  if (rem > 0) parts.push(twoDigitsToWords(rem));
+  return parts.join(' ');
+}
+
+/**
+ * Converts an INR amount into Indian numbering system words
+ * (e.g. `116348` -> `"One Lakh Sixteen Thousand Three Hundred Forty Eight Rupees"`).
+ */
+export function amountToIndianWords(amount: number): string {
+  if (!Number.isFinite(amount) || amount <= 0) return 'Zero Rupees';
+
+  const whole = Math.floor(amount + 1e-6);
+  const paise = Math.round((amount - whole) * 100);
+
+  const parts: string[] = [];
+  let rem = whole;
+
+  const crore = Math.floor(rem / 10_000_000);
+  rem %= 10_000_000;
+  const lakh = Math.floor(rem / 100_000);
+  rem %= 100_000;
+  const thousand = Math.floor(rem / 1000);
+  rem %= 1000;
+
+  if (crore > 0) parts.push(`${belowThousandToWords(crore)} Crore`);
+  if (lakh > 0) parts.push(`${twoDigitsToWords(lakh)} Lakh`);
+  if (thousand > 0) parts.push(`${twoDigitsToWords(thousand)} Thousand`);
+  if (rem > 0) parts.push(belowThousandToWords(rem));
+
+  const rupeeStr = `${parts.join(' ').trim() || 'Zero'} Rupees`;
+  if (paise > 0) {
+    return `${rupeeStr} and ${twoDigitsToWords(paise)} Paise`;
+  }
+  return rupeeStr;
 }
 
 /**
@@ -297,12 +453,18 @@ export function exportInvoiceWaybillCsv(draft: InvoiceDraft): void {
   const rows: string[] = [
     [
       'Document Type',
+      'Copy',
       'Document No',
-      'Issue Date',
+      'Invoice Date',
+      'Due Date',
       'Seller',
+      'Seller Mobile',
       'Seller GSTIN',
+      'Seller PAN',
       'Buyer / Consignee',
       'Buyer GSTIN',
+      'Buyer PAN',
+      'Place of Supply',
       'Dispatch From',
       'Destination',
       'Transporter',
@@ -313,11 +475,11 @@ export function exportInvoiceWaybillCsv(draft: InvoiceDraft): void {
       'HSN',
       'Quantity',
       'Unit',
-      'Unit Rate (INR)',
+      'Rate (INR)',
       'Taxable Value (INR)',
       'GST %',
-      'GST Amount (INR)',
-      'Line Total (INR)',
+      'Tax Amount (INR)',
+      'Line Amount (INR)',
     ]
       .map(safeCsvCell)
       .join(','),
@@ -328,12 +490,18 @@ export function exportInvoiceWaybillCsv(draft: InvoiceDraft): void {
     rows.push(
       [
         draft.docType,
+        draft.copyLabel,
         draft.docNumber,
         draft.issueDate,
+        draft.dueDate,
         draft.sellerName,
+        draft.sellerMobile,
         draft.sellerGstin,
+        draft.sellerPan,
         draft.buyerName,
         draft.buyerGstin,
+        draft.buyerPan,
+        draft.placeOfSupply,
         draft.dispatchFrom,
         draft.destination,
         draft.transporterName,
@@ -358,6 +526,7 @@ export function exportInvoiceWaybillCsv(draft: InvoiceDraft): void {
   rows.push(
     [
       '',
+      '',
       draft.docNumber,
       '',
       '',
@@ -368,7 +537,12 @@ export function exportInvoiceWaybillCsv(draft: InvoiceDraft): void {
       '',
       '',
       '',
-      'GRAND TOTAL',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'SUBTOTAL / GRAND TOTAL',
       '',
       '',
       '',
