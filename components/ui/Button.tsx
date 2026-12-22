@@ -27,29 +27,29 @@ export function Button({
   ...props
 }: ButtonProps) {
   const baseStyles =
-    'inline-flex items-center justify-center font-semibold transition-all duration-150 select-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#ff6b1a]/30 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100';
+    'inline-flex items-center justify-center font-medium transition-colors duration-150 select-none cursor-pointer focus:outline-none focus:border-[#1C1917] active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100';
 
   const variantStyles = {
     primary:
-      'bg-white hover:bg-neutral-200 text-[#0a0a0a] border border-white',
+      'bg-[#1C1917] hover:bg-[#322d2a] text-[#FAF8F5] border border-[#1C1917]',
     secondary:
-      'bg-[#141414] hover:bg-[#1c1c1c] text-neutral-200 border border-white/15 hover:border-white/30',
+      'bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#1C1917] border border-[#D8D2C8] hover:border-[#1C1917]',
     'soft-blue':
-      'bg-[#ff6b1a]/15 hover:bg-[#ff6b1a]/25 text-[#ff8a3d] border border-[#ff6b1a]/35',
+      'bg-[#EFECE6] hover:bg-[#E2DDD5] text-[#1C1917] border border-[#D8D2C8]',
     'soft-green':
-      'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/35',
+      'bg-[#EFECE6] hover:bg-[#E2DDD5] text-[#1C1917] border border-[#D8D2C8]',
     'soft-purple':
-      'bg-white/10 hover:bg-white/15 text-white border border-white/20',
+      'bg-[#F3F0EA] hover:bg-[#EFECE6] text-[#1C1917] border border-[#E2DDD5]',
     'soft-yellow':
-      'bg-[#ff6b1a]/20 hover:bg-[#ff6b1a]/30 text-[#ffb085] border border-[#ff6b1a]/40',
+      'bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#C84B31] border border-[#C84B31]',
     ghost:
-      'bg-transparent hover:bg-white/10 text-neutral-400 hover:text-white',
+      'bg-transparent hover:bg-[#EFECE6] text-[#78716C] hover:text-[#1C1917]',
   };
 
   const sizeStyles = {
     sm: 'text-xs px-3 py-1.5 min-h-[34px] gap-1.5',
-    md: 'text-xs md:text-sm px-4 py-2 min-h-[40px] gap-2',
-    lg: 'text-sm px-5 py-2.5 min-h-[44px] gap-2',
+    md: 'text-xs md:text-sm px-4 py-2 min-h-[38px] gap-2',
+    lg: 'text-xs md:text-sm px-5 py-2.5 min-h-[42px] gap-2',
   };
 
   return (

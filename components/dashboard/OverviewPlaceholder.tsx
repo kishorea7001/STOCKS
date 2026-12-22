@@ -18,9 +18,7 @@ import { Card } from '../ui/Card';
 import { QuickActionTile } from '../ui/QuickActionTile';
 import { VoiceInteractionCard } from './VoiceInteractionCard';
 import { DashboardOverviewCard } from './DashboardOverviewCard';
-import { SpotlightCard } from '../reactbits/SpotlightCard';
 import { AnimatedList, AnimatedListItem } from '../reactbits/AnimatedList';
-import { ShinyText } from '../reactbits/ShinyText';
 
 export interface OverviewPlaceholderProps {
   totalProductsCount?: number;
@@ -76,14 +74,14 @@ export function OverviewPlaceholder({
             title="Total Products"
             number={totalProductsCount}
             variant="blue"
-            icon={<Box className="h-5 w-5 text-[#ff6b1a]" />}
+            icon={<Box className="h-5 w-5 stroke-[1.75]" />}
           />
 
           <StatCard
             title="Low Stock Alerts"
             number={lowStockCount}
             variant="green"
-            icon={<AlertTriangle className="h-5 w-5 text-[#ff8a3d]" />}
+            icon={<AlertTriangle className="h-5 w-5 stroke-[1.75]" />}
           />
 
           <StatCard
@@ -91,7 +89,7 @@ export function OverviewPlaceholder({
             linkText="View Details →"
             onLinkClick={onViewDetails}
             variant="purple"
-            icon={<Package className="h-5 w-5 text-white" />}
+            icon={<Package className="h-5 w-5 stroke-[1.75]" />}
           />
         </div>
       </section>
@@ -100,12 +98,12 @@ export function OverviewPlaceholder({
       <section aria-label="Quick Actions">
         <Card
           title="Quick Actions"
-          icon={<Zap className="h-5 w-5 text-[#ff6b1a]" />}
+          icon={<Zap className="h-4 w-4 stroke-[1.75]" />}
           action={
             <button
               type="button"
               onClick={onViewDetails}
-              className="inline-flex items-center gap-1 text-xs md:text-sm font-semibold text-[#ff8a3d] hover:text-white cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#1C1917] hover:opacity-70 cursor-pointer transition-opacity"
             >
               <span>See All</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -114,49 +112,39 @@ export function OverviewPlaceholder({
         >
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 md:gap-4">
             <QuickActionTile
-              label={loadingReset ? 'Resetting...' : 'Reset Demo'}
-              variant="blue"
+              label={loadingReset ? 'Resetting…' : 'Reset Demo'}
               onClick={onResetDemo}
               disabled={loadingReset}
               icon={
                 <RotateCcw
-                  className={`h-7 w-7 stroke-[2] ${
-                    loadingReset ? 'animate-spin' : ''
-                  }`}
+                  className={`h-6 w-6 stroke-[1.75] ${loadingReset ? 'animate-spin' : ''}`}
                 />
               }
             />
 
             <QuickActionTile
-              label={loadingRefresh ? 'Refreshing...' : 'Refresh'}
-              variant="green"
+              label={loadingRefresh ? 'Refreshing…' : 'Refresh'}
               onClick={onRefresh}
               disabled={loadingRefresh}
               icon={
                 <RefreshCw
-                  className={`h-7 w-7 stroke-[2] ${
-                    loadingRefresh ? 'animate-spin' : ''
-                  }`}
+                  className={`h-6 w-6 stroke-[1.75] ${loadingRefresh ? 'animate-spin' : ''}`}
                 />
               }
             />
 
             <QuickActionTile
               label="Settings"
-              variant="purple"
               onClick={onOpenSettings}
-              icon={<Settings className="h-7 w-7 stroke-[2]" />}
+              icon={<Settings className="h-6 w-6 stroke-[1.75]" />}
             />
 
             <QuickActionTile
-              label={isListening ? 'Listening...' : 'Voice Command'}
-              variant="blue"
+              label={isListening ? 'Listening…' : 'Voice Command'}
               onClick={onVoiceCommand || onMicClick}
               icon={
                 <Mic
-                  className={`h-7 w-7 stroke-[2] ${
-                    isListening ? 'animate-bounce text-[#ff6b1a]' : ''
-                  }`}
+                  className={`h-6 w-6 stroke-[1.75] ${isListening ? 'text-[#C84B31]' : ''}`}
                 />
               }
             />
@@ -164,7 +152,7 @@ export function OverviewPlaceholder({
         </Card>
       </section>
 
-      {/* 3. Large Prominent Voice Interaction Card */}
+      {/* 3. Voice Interaction Card */}
       <VoiceInteractionCard
         isListening={isListening}
         liveTranscript={liveTranscript}
@@ -175,31 +163,35 @@ export function OverviewPlaceholder({
         onManualSubmit={onManualSubmit}
       />
 
-      {/* 4. Bento Analytics Row: Smooth Line Chart + Live Activity Feed */}
-      <section aria-label="Analytics and Activity" className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-5 items-stretch">
+      {/* 4. Editorial Analytics Row: Matte Line Chart + Live Activity Ledger */}
+      <section
+        aria-label="Analytics and Activity"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-5 items-stretch"
+      >
         <div className="lg:col-span-7">
           <DashboardOverviewCard className="h-full" />
         </div>
 
-        <SpotlightCard
-          spotlightColor="rgba(255, 107, 26, 0.16)"
-          className="lg:col-span-5 border border-white/10 bg-[#111111] p-6 md:p-7 transition-colors duration-200"
+        <div
+          style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
+          className="lg:col-span-5 border border-[#D8D2C8] bg-[#FAF8F5] p-5 md:p-7 flex flex-col"
         >
-          <div className="flex items-center justify-between pb-4 border-b border-white/[0.06] mb-4">
+          <div className="flex items-center justify-between pb-4 border-b border-[#E2DDD5] mb-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center bg-[#ff6b1a]/15 border border-[#ff6b1a]/30 text-[#ff6b1a]">
-                <Activity className="h-5 w-5" />
+              <div className="flex h-8 w-8 items-center justify-center bg-[#F3F0EA] border border-[#E2DDD5] text-[#1C1917]">
+                <Activity className="h-4 w-4 stroke-[1.75]" />
               </div>
-              <h3 className="text-base md:text-lg font-bold text-white tracking-tight">
+              <h3 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-2xl leading-tight text-[#1C1917]">
                 Live Activity
               </h3>
             </div>
-            <span className="inline-flex items-center gap-1.5 border border-[#ff6b1a]/35 bg-[#ff6b1a]/10 px-2.5 py-1 text-[11px] font-mono font-bold text-[#ff8a3d]">
-              <ShinyText text="LIVE FEED" speed={3.8} />
+            <span className="inline-flex items-center gap-1.5 border border-[#E2DDD5] bg-[#F3F0EA] px-2 py-0.5 text-[10px] font-mono tabular-nums uppercase tracking-[0.08em] text-[#78716C]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#1C1917]" aria-hidden="true" />
+              Feed
             </span>
           </div>
           <AnimatedList items={activityFeed} />
-        </SpotlightCard>
+        </div>
       </section>
     </div>
   );

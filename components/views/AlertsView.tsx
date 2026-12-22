@@ -26,20 +26,29 @@ export function AlertsView({
   return (
     <div className={`space-y-6 ${className}`}>
       {/* Alert Summary Banner */}
-      <div className="border border-white/15 bg-gradient-to-r from-[#141414] via-[#1a100c] to-[#261207] p-6 flex items-center justify-between flex-wrap gap-4">
+      <div
+        style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
+        className="border border-[#D8D2C8] bg-[#EFECE6] p-5 sm:p-6 flex items-center justify-between flex-wrap gap-4"
+      >
         <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center bg-[#ff6b1a] text-black">
-            <AlertTriangle className="h-6 w-6" />
+          <div
+            className={`flex h-11 w-11 items-center justify-center border ${
+              lowStockItems.length > 0
+                ? 'border-[#C84B31] bg-[#FAF8F5] text-[#C84B31]'
+                : 'border-[#D8D2C8] bg-[#FAF8F5] text-[#1C1917]'
+            }`}
+          >
+            <AlertTriangle className="h-5 w-5 stroke-[1.75]" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-white">
+            <h3 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-2xl sm:text-3xl text-[#1C1917] leading-tight">
               {lowStockItems.length === 0
                 ? 'All Stock Levels Normal'
                 : `${lowStockItems.length} Products Need Replenishment`}
             </h3>
-            <p className="text-xs md:text-sm text-neutral-400 mt-0.5">
+            <p className="text-xs text-[#78716C] mt-0.5">
               {lowStockItems.length === 0
-                ? 'All products are above the minimum threshold of 20 units. Sidebar alert badge cleared.'
+                ? 'All items exceed the minimum threshold of 20 units.'
                 : 'Items at or below minimum threshold of 20 units.'}
             </p>
           </div>
@@ -58,11 +67,11 @@ export function AlertsView({
           )}
 
           {lowStockItems.length > 0 ? (
-            <Badge variant="warning" size="md" dot pulse>
+            <Badge variant="warning" size="md" dot>
               Action Required
             </Badge>
           ) : (
-            <Badge variant="success" size="md">
+            <Badge variant="success" size="md" dot>
               Healthy
             </Badge>
           )}
@@ -73,15 +82,15 @@ export function AlertsView({
       <Card
         title="Active Stock Alerts"
         subtitle="Replenish depleted inventory before items run out"
-        icon={<Bell className="h-5 w-5 text-[#ff6b1a]" />}
+        icon={<Bell className="h-4 w-4 stroke-[1.75]" />}
       >
         {lowStockItems.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <CheckCircle2 className="h-12 w-12 text-emerald-400 mb-3" />
-            <h4 className="text-base font-bold text-white">
-              All Stock Levels Healthy!
+          <div className="flex flex-col items-center justify-center py-14 text-center">
+            <CheckCircle2 className="h-10 w-10 text-[#1C1917] stroke-[1.5] mb-3" />
+            <h4 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-2xl text-[#1C1917]">
+              All Stock Levels Healthy
             </h4>
-            <p className="text-xs text-neutral-400 max-w-sm mt-1">
+            <p className="text-xs text-[#78716C] max-w-sm mt-1">
               No items currently require urgent replenishment.
             </p>
           </div>
@@ -93,31 +102,25 @@ export function AlertsView({
               return (
                 <div
                   key={item.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 border border-white/10 bg-[#141414] hover:border-[#ff6b1a]/50 transition-colors"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border border-[#E2DDD5] bg-[#F3F0EA] hover:border-[#1C1917] transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`h-10 w-10 flex items-center justify-center font-mono font-bold text-sm ${
-                        isOut
-                          ? 'bg-rose-500 text-white'
-                          : 'bg-[#ff6b1a] text-black'
-                      }`}
-                    >
+                    <div className="h-10 min-w-10 px-2 border border-[#C84B31] bg-[#FAF8F5] text-[#C84B31] flex items-center justify-center font-mono tabular-nums font-medium text-sm">
                       {item.currentStock}
                     </div>
 
                     <div>
-                      <h4 className="text-sm font-bold text-white">
+                      <h4 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-xl leading-tight text-[#1C1917]">
                         {item.name}
                       </h4>
-                      <p className="text-xs text-neutral-400">
-                        Category: {item.category} • Unit: {item.unit}
+                      <p className="text-xs text-[#78716C]">
+                        {item.category} · Unit: {item.unit}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 self-end sm:self-center">
-                    <Badge variant={isOut ? 'danger' : 'warning'} size="sm">
+                  <div className="flex items-center gap-2.5 self-end sm:self-center">
+                    <Badge variant={isOut ? 'danger' : 'warning'} size="sm" dot>
                       {isOut ? 'Depleted' : 'Low Stock'}
                     </Badge>
 

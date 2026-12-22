@@ -2,10 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Menu } from 'lucide-react';
-import { BlurText } from '../reactbits/BlurText';
-import { ShinyText } from '../reactbits/ShinyText';
-import { PixelBrandMark } from '../landing/PixelIcons';
+import { Menu, Layers } from 'lucide-react';
 
 export interface AppHeaderProps {
   title?: string;
@@ -22,7 +19,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   return (
     <header
-      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-7 border-b border-white/10 ${className}`}
+      className={`flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 mb-7 border-b border-[#E2DDD5] ${className}`}
     >
       <div className="flex items-start gap-3">
         {onToggleMobileMenu && (
@@ -30,45 +27,40 @@ export function AppHeader({
             type="button"
             onClick={onToggleMobileMenu}
             aria-label="Open navigation menu"
-            className="md:hidden flex h-10 w-10 items-center justify-center border border-white/15 bg-[#111111] text-white mt-1 cursor-pointer"
+            className="md:hidden flex h-10 w-10 items-center justify-center border border-[#E2DDD5] bg-[#FAF8F5] text-[#1C1917] mt-1 cursor-pointer"
           >
             <Menu className="h-5 w-5" />
           </button>
         )}
 
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-medium text-[#ff6b1a] mb-1.5">
-            <span className="inline-block w-1.5 h-1.5 bg-[#ff6b1a]" />
-            <span>TalkStock Workspace</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl md:text-[32px] font-bold text-white tracking-tight leading-tight">
-            <BlurText key={title} text={title} delayStepMs={45} />
+          <p className="font-mono tabular-nums text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-[#78716C]">
+            TalkStock Workspace · PostgreSQL Ledger
+          </p>
+          <h2 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-4xl sm:text-5xl text-[#1C1917] leading-[1.02] tracking-[-0.02em] mt-1">
+            {title}
           </h2>
-          <p className="text-xs sm:text-sm text-neutral-400 font-normal mt-1.5">
+          <p className="text-xs sm:text-sm text-[#78716C] mt-1.5">
             {subtitle}
           </p>
         </div>
       </div>
 
-      {/* Upper-right Status & Quick Navigation */}
-      <div className="flex items-center gap-2.5 self-start sm:self-center">
+      {/* Upper-right Status & 3D Stack Link */}
+      <div className="flex items-center gap-2.5 self-start sm:self-end">
         <Link
-          href="/"
-          title="Return to TalkStock Landing Page"
-          className="inline-flex items-center gap-2 border border-white/15 bg-[#111111] px-3.5 py-1.5 text-xs font-semibold text-neutral-200 hover:border-[#ff6b1a]/60 hover:text-white transition-colors"
+          href="/tactile"
+          title="Open 3D Tactile Card Stack"
+          className="inline-flex items-center gap-1.5 border border-[#D8D2C8] bg-[#FAF8F5] px-3 py-1.5 text-xs font-medium text-[#1C1917] hover:border-[#1C1917] transition-colors"
         >
-          <PixelBrandMark className="h-3.5 w-3.5" />
-          <ShinyText text="TalkStock Home" speed={4} />
+          <Layers className="h-3.5 w-3.5" />
+          <span>3D Deck</span>
         </Link>
 
-        {/* Online Status Pill */}
-        <div className="inline-flex items-center gap-2 border border-white/15 bg-[#111111] px-3.5 py-1.5">
-          <span className="relative flex h-2 w-2 items-center justify-center">
-            <span className="absolute inline-flex h-full w-full animate-ping bg-[#ff6b1a] opacity-60" />
-            <span className="relative inline-flex h-2 w-2 bg-[#ff6b1a]" />
-          </span>
-          <span className="text-xs font-mono font-semibold tracking-tight text-neutral-200">
-            LIVE
+        <div className="inline-flex items-center gap-2 border border-[#E2DDD5] bg-[#FAF8F5] px-3 py-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#1C1917]" aria-hidden="true" />
+          <span className="text-[11px] font-mono tabular-nums tracking-[0.08em] uppercase text-[#78716C]">
+            Live
           </span>
         </div>
       </div>

@@ -263,7 +263,9 @@ export default function TalkStockApp() {
     if (typeof window !== 'undefined') {
       const tab = new URLSearchParams(window.location.search).get('tab');
       if (tab === 'home' || tab === 'products' || tab === 'leftover' || tab === 'alerts' || tab === 'settings' || tab === 'about') {
-        setActiveTab(tab);
+        queueMicrotask(() => {
+          if (active) setActiveTab(tab);
+        });
       }
     }
 
@@ -564,9 +566,15 @@ export default function TalkStockApp() {
     stopListening();
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const SpeechRecognition = typeof window !== 'undefined'
-      ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-      : null;
+    type SpeechRecognitionCtor = new () => any;
+    const win =
+      typeof window !== 'undefined'
+        ? (window as unknown as {
+            SpeechRecognition?: SpeechRecognitionCtor;
+            webkitSpeechRecognition?: SpeechRecognitionCtor;
+          })
+        : null;
+    const SpeechRecognition = win?.SpeechRecognition || win?.webkitSpeechRecognition || null;
 
     if (!SpeechRecognition) {
       setIsListening(false);
@@ -823,14 +831,15 @@ export default function TalkStockApp() {
 
       {/* Floating Action / Toast Feedback Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-5 duration-300">
+        <div className="fixed bottom-6 right-6 z-50">
           <div
-            className={`flex items-center gap-2.5 px-4 py-3 shadow-2xl border text-xs sm:text-sm font-semibold select-none ${
+            style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
+            className={`flex items-center gap-2.5 px-4 py-3 border text-xs sm:text-sm font-medium select-none ${
               toastMessage.type === 'success'
-                ? 'bg-[#111111] text-emerald-300 border-emerald-500/50'
+                ? 'bg-[#FAF8F5] text-[#1C1917] border-[#1C1917]'
                 : toastMessage.type === 'alert'
-                ? 'bg-[#111111] text-[#ff8a3d] border-[#ff6b1a]/60'
-                : 'bg-[#111111] text-white border-white/25'
+                ? 'bg-[#FAF8F5] text-[#C84B31] border-[#C84B31]'
+                : 'bg-[#EFECE6] text-[#1C1917] border-[#D8D2C8]'
             }`}
           >
             {toastMessage.type === 'success' ? (
@@ -838,7 +847,7 @@ export default function TalkStockApp() {
             ) : toastMessage.type === 'alert' ? (
               <AlertCircle className="h-4 w-4 shrink-0" />
             ) : (
-              <Volume2 className="h-4 w-4 shrink-0 animate-pulse" />
+              <Volume2 className="h-4 w-4 shrink-0" />
             )}
             <span>{toastMessage.text}</span>
           </div>
@@ -865,15 +874,15 @@ export default function TalkStockApp() {
       />
 
       {dbError && (
-        <div className="mb-5 border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 flex items-start gap-2.5">
-          <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+        <div className="mb-5 border border-[#C84B31] bg-[#FAF8F5] px-4 py-3 text-xs text-[#C84B31] flex items-start gap-2.5">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">PostgreSQL connection required</p>
-            <p className="text-rose-300/80 mt-0.5">
-              Update <code className="font-mono">DATABASE_URL</code> in{' '}
-              <code className="font-mono">.env.local</code> with your PostgreSQL URL, then run{' '}
-              <code className="font-mono">npx prisma db push</code> and{' '}
-              <code className="font-mono">npm run db:seed</code>. Changes will persist once connected. ({dbError})
+            <p className="text-[#78716C] mt-0.5">
+              Update <code className="font-mono text-[#1C1917]">DATABASE_URL</code> in{' '}
+              <code className="font-mono text-[#1C1917]">.env.local</code> with your PostgreSQL URL, then run{' '}
+              <code className="font-mono text-[#1C1917]">npx prisma db push</code> and{' '}
+              <code className="font-mono text-[#1C1917]">npm run db:seed</code>. Changes will persist once connected. ({dbError})
             </p>
           </div>
         </div>

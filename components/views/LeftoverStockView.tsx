@@ -26,29 +26,35 @@ export function LeftoverStockView({
 
   return (
     <div className={`space-y-6 ${className}`}>
-      {/* Top Summary Banner */}
+      {/* Top Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="border border-white/10 bg-[#111111] p-6">
-          <p className="text-xs font-mono font-semibold text-[#ff6b1a] uppercase tracking-wider">
+        <div
+          style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
+          className="border border-[#D8D2C8] bg-[#FAF8F5] p-5 sm:p-6"
+        >
+          <p className="text-[10px] font-mono uppercase tracking-[0.1em] text-[#78716C]">
             Total Leftover Inventory
           </p>
-          <p className="text-3xl md:text-4xl font-extrabold font-mono text-white mt-2">
+          <p className="text-3xl md:text-4xl font-medium font-mono tabular-nums text-[#1C1917] mt-2">
             {totalLeftoverUnits.toFixed(1)}{' '}
-            <span className="text-sm font-normal text-neutral-400">Units Total</span>
+            <span className="text-sm font-normal text-[#78716C]">units</span>
           </p>
-          <p className="text-xs text-neutral-500 mt-1">
+          <p className="text-xs text-[#78716C] mt-1">
             Across {safeProducts.length} catalog items
           </p>
         </div>
 
-        <div className="border border-white/10 bg-[#111111] p-6">
-          <p className="text-xs font-mono font-semibold text-emerald-400 uppercase tracking-wider">
+        <div
+          style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
+          className="border border-[#D8D2C8] bg-[#FAF8F5] p-5 sm:p-6"
+        >
+          <p className="text-[10px] font-mono uppercase tracking-[0.1em] text-[#78716C]">
             Estimated Inventory Value
           </p>
-          <p className="text-3xl md:text-4xl font-extrabold font-mono text-white mt-2">
+          <p className="text-3xl md:text-4xl font-medium font-mono tabular-nums text-[#1C1917] mt-2">
             ₹{totalValuation.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
           </p>
-          <p className="text-xs text-neutral-500 mt-1">
+          <p className="text-xs text-[#78716C] mt-1">
             Current end-of-day stock valuation
           </p>
         </div>
@@ -58,13 +64,13 @@ export function LeftoverStockView({
       <Card
         title="Leftover Inventory Breakdown"
         subtitle="End-of-day remaining quantities ready for morning reconciliation"
-        icon={<Gift className="h-5 w-5 text-[#ff6b1a]" />}
+        icon={<Gift className="h-4 w-4 stroke-[1.75]" />}
         action={
           onGoToProducts && (
             <button
               type="button"
               onClick={onGoToProducts}
-              className="inline-flex items-center gap-1 text-xs md:text-sm font-semibold text-[#ff8a3d] hover:text-white cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#1C1917] hover:opacity-70 cursor-pointer transition-opacity"
             >
               <span>Manage Products</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -73,38 +79,51 @@ export function LeftoverStockView({
         }
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {safeProducts.map((item) => (
-            <div
-              key={item.id}
-              className="p-4 border border-white/10 bg-[#141414] hover:border-[#ff6b1a]/50 transition-all flex flex-col justify-between"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h4 className="text-sm font-bold text-white">{item.name}</h4>
-                  <p className="text-xs text-neutral-500 mt-0.5">{item.category}</p>
+          {safeProducts.map((item) => {
+            const isLow = item.currentStock <= 20;
+            return (
+              <div
+                key={item.id}
+                className="p-4 border border-[#E2DDD5] bg-[#F3F0EA] hover:border-[#1C1917] transition-colors flex flex-col justify-between"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h4 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-2xl leading-tight text-[#1C1917]">
+                      {item.name}
+                    </h4>
+                    <p className="text-[11px] text-[#78716C] mt-0.5">{item.category}</p>
+                  </div>
+                  <Badge variant="neutral" size="sm">
+                    {item.unit}
+                  </Badge>
                 </div>
-                <Badge variant="neutral" size="sm">
-                  {item.unit}
-                </Badge>
-              </div>
 
-              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] text-neutral-500">Remaining</span>
-                  <p className="text-lg font-bold font-mono text-white">
-                    {item.currentStock}{' '}
-                    <span className="text-xs text-neutral-400">{item.unit}</span>
-                  </p>
-                </div>
-                <div className="text-right">
-                  <span className="text-[11px] text-neutral-500">Valuation</span>
-                  <p className="text-xs font-mono font-semibold text-[#ff8a3d]">
-                    ₹{(item.currentStock * item.pricePerUnit).toFixed(2)}
-                  </p>
+                <div className="mt-4 pt-3 border-t border-[#E2DDD5] flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] uppercase tracking-[0.06em] text-[#78716C]">
+                      Remaining
+                    </span>
+                    <p
+                      className={`text-lg font-medium font-mono tabular-nums ${
+                        isLow ? 'text-[#C84B31]' : 'text-[#1C1917]'
+                      }`}
+                    >
+                      {item.currentStock}{' '}
+                      <span className="text-xs text-[#78716C]">{item.unit}</span>
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] uppercase tracking-[0.06em] text-[#78716C]">
+                      Valuation
+                    </span>
+                    <p className="text-xs font-mono tabular-nums font-medium text-[#1C1917]">
+                      ₹{(item.currentStock * item.pricePerUnit).toFixed(2)}
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
     </div>

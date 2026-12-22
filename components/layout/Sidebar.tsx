@@ -12,8 +12,8 @@ import {
   Mic,
   ArrowUpRight,
   LogOut,
+  Layers,
 } from 'lucide-react';
-import { PixelBrandMark } from '../landing/PixelIcons';
 
 export type NavItemKey =
   | 'home'
@@ -54,65 +54,61 @@ export function Sidebar({
   const navItems: NavItem[] = [
     {
       key: 'home',
-      label: 'Home',
-      icon: <Home className="h-[17px] w-[17px]" />,
+      label: 'Overview',
+      icon: <Home className="h-[16px] w-[16px] stroke-[1.75]" />,
     },
     {
       key: 'products',
       label: 'Products',
-      icon: <Box className="h-[17px] w-[17px]" />,
+      icon: <Box className="h-[16px] w-[16px] stroke-[1.75]" />,
     },
     {
       key: 'leftover',
       label: 'Leftover Stock',
-      icon: <Gift className="h-[17px] w-[17px]" />,
+      icon: <Gift className="h-[16px] w-[16px] stroke-[1.75]" />,
     },
     {
       key: 'alerts',
-      label: 'Alerts',
-      icon: <Bell className="h-[17px] w-[17px]" />,
-      badge: typeof alertsCount === 'number' ? alertsCount : 2,
+      label: 'Low Stock Alerts',
+      icon: <Bell className="h-[16px] w-[16px] stroke-[1.75]" />,
+      badge: typeof alertsCount === 'number' ? alertsCount : 0,
     },
     {
       key: 'settings',
       label: 'Settings',
-      icon: <Settings className="h-[17px] w-[17px]" />,
+      icon: <Settings className="h-[16px] w-[16px] stroke-[1.75]" />,
     },
     {
       key: 'about',
       label: 'About',
-      icon: <Info className="h-[17px] w-[17px]" />,
+      icon: <Info className="h-[16px] w-[16px] stroke-[1.75]" />,
     },
   ];
 
   return (
     <aside
-      className={`w-[228px] shrink-0 bg-[#0a0a0a] border-r border-white/10 flex flex-col justify-between h-full select-none z-20 ${className}`}
+      className={`w-[232px] shrink-0 bg-[#FAF8F5] border-r border-[#E2DDD5] flex flex-col justify-between h-full select-none z-20 ${className}`}
     >
       {/* Top Branding & Navigation */}
-      <div className="pt-6 pb-2 px-3.5 flex flex-col items-center">
+      <div className="pt-6 pb-2 px-3.5 flex flex-col items-start">
         <Link
-          href="/"
-          title="Back to TalkStock Landing Page"
-          className="w-full flex flex-col items-center text-center group pb-5 border-b border-white/10"
+          href="/tactile"
+          title="Open 3D Tactile Index Stack"
+          className="w-full flex flex-col items-start text-left group pb-5 border-b border-[#E2DDD5]"
         >
-          <div className="flex h-11 w-11 items-center justify-center bg-[#121212] border border-white/15 group-hover:border-[#ff6b1a] transition-colors">
-            <PixelBrandMark className="h-6 w-6" />
-          </div>
-          <h1 className="text-lg font-bold tracking-tight text-white leading-tight mt-2.5 group-hover:text-[#ff6b1a] transition-colors">
+          <span className="font-mono tabular-nums text-[10px] uppercase tracking-[0.14em] text-[#78716C]">
+            Editorial Ledger
+          </span>
+          <h1 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-3xl text-[#1C1917] leading-[1.02] tracking-[-0.02em] mt-1">
             TalkStock
           </h1>
-          <p className="text-[11px] font-medium text-neutral-500 leading-tight mt-1 text-center">
-            Smart Inventory,<br />
-            Powered by Voice
+          <p className="text-[11px] text-[#78716C] leading-snug mt-1">
+            Voice &amp; index-card inventory
           </p>
         </Link>
 
         {/* Navigation Items */}
-        <nav
-          className="mt-5 w-full space-y-1"
-          aria-label="Sidebar Navigation"
-        >
+        <nav className="mt-4 w-full space-y-1" aria-label="Sidebar Navigation">
           {navItems.map((item) => {
             const isActive = activeItem === item.key;
             return (
@@ -120,33 +116,29 @@ export function Sidebar({
                 key={item.key}
                 type="button"
                 onClick={() => onSelectItem?.(item.key)}
-                className={`group w-full flex items-center justify-between px-3 py-2.5 text-sm transition-colors cursor-pointer border ${
+                className={`group w-full flex items-center justify-between px-3 py-2 text-xs transition-colors cursor-pointer border ${
                   isActive
-                    ? 'bg-white text-[#0a0a0a] border-white font-semibold'
-                    : 'bg-transparent border-transparent text-neutral-400 hover:text-white hover:bg-white/[0.04] hover:border-white/10 font-medium'
+                    ? 'bg-[#1C1917] text-[#FAF8F5] border-[#1C1917] font-medium'
+                    : 'bg-transparent border-transparent text-[#78716C] hover:text-[#1C1917] hover:bg-[#F3F0EA] hover:border-[#E2DDD5] font-medium'
                 }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className={`shrink-0 transition-colors ${
-                      isActive
-                        ? 'text-[#ff6b1a]'
-                        : 'text-neutral-500 group-hover:text-[#ff6b1a]'
+                    className={`shrink-0 ${
+                      isActive ? 'text-[#FAF8F5]' : 'text-[#78716C] group-hover:text-[#1C1917]'
                     }`}
                   >
                     {item.icon}
                   </span>
-                  <span className="text-[13px] tracking-tight">
-                    {item.label}
-                  </span>
+                  <span className="tracking-tight truncate">{item.label}</span>
                 </div>
 
                 {item.badge !== undefined && Number(item.badge) > 0 && (
                   <span
-                    className={`flex h-5 min-w-5 px-1 items-center justify-center text-[10px] font-mono font-bold ${
+                    className={`flex h-4 min-w-4 px-1 items-center justify-center text-[10px] font-mono tabular-nums font-medium shrink-0 ${
                       isActive
-                        ? 'bg-[#0a0a0a] text-[#ff6b1a]'
-                        : 'bg-[#ff6b1a] text-black'
+                        ? 'bg-[#FAF8F5] text-[#C84B31]'
+                        : 'bg-[#C84B31] text-[#FAF8F5]'
                     }`}
                   >
                     {item.badge}
@@ -156,70 +148,74 @@ export function Sidebar({
             );
           })}
         </nav>
+
+        {/* Direct Link to 3D Tactile Card Stack */}
+        <Link
+          href="/tactile"
+          className="mt-4 w-full flex items-center justify-between px-3 py-2 border border-[#D8D2C8] bg-[#EFECE6] hover:border-[#1C1917] text-xs font-medium text-[#1C1917] transition-colors"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Layers className="h-3.5 w-3.5" />
+            <span>3D Card Stack</span>
+          </span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-[#78716C]" />
+        </Link>
       </div>
 
-      {/* Bottom Area: Voice Status Card & Landing Link */}
-      <div className="p-3.5 space-y-2.5 border-t border-white/10 bg-[#0a0a0a]">
+      {/* Bottom Area: Voice Status Card & Account */}
+      <div className="p-3.5 space-y-2 border-t border-[#E2DDD5] bg-[#FAF8F5]">
         <div
           onClick={onOpenVoice}
           role="button"
           tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onOpenVoice?.();
+            }
+          }}
           aria-label="Open Voice Assistant"
-          className={`border p-3.5 flex flex-col items-center text-center transition-all cursor-pointer ${
+          className={`border p-3 flex flex-col items-center text-center transition-colors cursor-pointer ${
             isListening
-              ? 'border-[#ff6b1a] bg-[#ff6b1a]/10 ring-1 ring-[#ff6b1a]/40'
-              : 'border-white/10 bg-[#111111] hover:border-[#ff6b1a]/60 hover:bg-[#141414]'
+              ? 'border-[#1C1917] bg-[#EFECE6]'
+              : 'border-[#E2DDD5] bg-[#F3F0EA] hover:border-[#1C1917]'
           }`}
         >
           <div
-            className={`flex h-10 w-10 items-center justify-center mb-2 border transition-all ${
+            className={`flex h-9 w-9 items-center justify-center mb-1.5 border ${
               isListening
-                ? 'bg-[#ff6b1a] text-black border-[#ff6b1a] animate-pulse'
-                : 'bg-[#181818] text-[#ff6b1a] border-white/15'
+                ? 'bg-[#1C1917] text-[#FAF8F5] border-[#1C1917]'
+                : 'bg-[#FAF8F5] text-[#1C1917] border-[#D8D2C8]'
             }`}
           >
-            <Mic className="h-5 w-5" />
+            <Mic className="h-4 w-4 stroke-[1.75]" />
           </div>
 
-          <h3 className="text-xs font-bold text-white tracking-tight">
-            {isListening ? 'Listening...' : 'Voice Ready'}
-          </h3>
-          <p className="text-[11px] text-neutral-500 font-medium mt-0.5">
-            {isListening ? 'Speak now...' : 'Tap to speak...'}
+          <p className="text-xs font-medium text-[#1C1917]">
+            {isListening ? 'Listening…' : 'Voice Ready'}
           </p>
-
-          {/* Warm Orange Audio Waveform */}
-          <div
-            className="mt-2.5 flex items-center justify-center gap-1 h-5 px-2"
-            aria-hidden="true"
-          >
-            <span className={`w-1 bg-[#ff6b1a]/70 animate-pulse [animation-delay:0ms] ${isListening ? 'h-3.5 bg-[#ff6b1a]' : 'h-2'}`} />
-            <span className={`w-1 bg-[#ff6b1a]/85 animate-pulse [animation-delay:150ms] ${isListening ? 'h-5 bg-[#ff6b1a]' : 'h-3.5'}`} />
-            <span className={`w-1 bg-[#ff6b1a] animate-pulse [animation-delay:300ms] ${isListening ? 'h-6 bg-[#ff8a3d]' : 'h-5'}`} />
-            <span className={`w-1 bg-[#ff6b1a]/85 animate-pulse [animation-delay:180ms] ${isListening ? 'h-5 bg-[#ff6b1a]' : 'h-3'}`} />
-            <span className={`w-1 bg-[#ff6b1a] animate-pulse [animation-delay:420ms] ${isListening ? 'h-6 bg-[#ff8a3d]' : 'h-4'}`} />
-            <span className={`w-1 bg-[#ff6b1a]/70 animate-pulse [animation-delay:90ms] ${isListening ? 'h-4 bg-[#ff6b1a]' : 'h-2.5'}`} />
-            <span className={`w-1 bg-[#ff6b1a]/85 animate-pulse [animation-delay:260ms] ${isListening ? 'h-5 bg-[#ff6b1a]' : 'h-4'}`} />
-          </div>
+          <p className="text-[11px] text-[#78716C] mt-0.5">
+            {isListening ? 'Speak now' : 'Tap to speak'}
+          </p>
         </div>
 
         <Link
           href="/"
-          className="w-full flex items-center justify-between px-3 py-2 border border-white/10 bg-[#111111] hover:border-[#ff6b1a]/60 text-xs font-semibold text-neutral-300 hover:text-white transition-colors"
+          className="w-full flex items-center justify-between px-3 py-1.5 border border-[#E2DDD5] bg-[#FAF8F5] hover:border-[#1C1917] text-[11px] font-medium text-[#78716C] hover:text-[#1C1917] transition-colors"
         >
-          <span>Landing Overview</span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-[#ff6b1a]" />
+          <span>Landing Page</span>
+          <ArrowUpRight className="h-3 w-3" />
         </Link>
 
         {onSignOut && (
           <button
             type="button"
             onClick={onSignOut}
-            className="w-full flex items-center justify-between px-3 py-2 border border-white/10 bg-[#111111] hover:border-rose-500/50 text-xs font-semibold text-neutral-400 hover:text-rose-300 transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between px-3 py-1.5 border border-[#E2DDD5] bg-[#FAF8F5] hover:border-[#1C1917] text-[11px] font-medium text-[#78716C] hover:text-[#1C1917] transition-colors cursor-pointer"
             title={userEmail ? `Signed in as ${userEmail}` : 'Sign out'}
           >
-            <span className="truncate">{userEmail || 'Sign Out'}</span>
-            <LogOut className="h-3.5 w-3.5 shrink-0 ml-2" />
+            <span className="truncate font-mono tabular-nums">{userEmail || 'Sign Out'}</span>
+            <LogOut className="h-3 w-3 shrink-0 ml-2" />
           </button>
         )}
       </div>

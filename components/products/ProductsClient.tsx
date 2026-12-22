@@ -178,14 +178,14 @@ export default function ProductsPage() {
       onSignOut={handleSignOut}
     >
       {dbError && (
-        <div className="mb-5 border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 flex items-start gap-2.5">
-          <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+        <div className="mb-5 border border-[#C84B31] bg-[#FAF8F5] px-4 py-3 text-xs text-[#C84B31] flex items-start gap-2.5">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">PostgreSQL connection required</p>
-            <p className="text-rose-300/80 mt-0.5">
-              Set your PostgreSQL <code className="font-mono">DATABASE_URL</code> in{' '}
-              <code className="font-mono">.env.local</code>, then run{' '}
-              <code className="font-mono">npx prisma db push</code>. ({dbError})
+            <p className="text-[#78716C] mt-0.5">
+              Set your PostgreSQL <code className="font-mono text-[#1C1917]">DATABASE_URL</code> in{' '}
+              <code className="font-mono text-[#1C1917]">.env.local</code>, then run{' '}
+              <code className="font-mono text-[#1C1917]">npx prisma db push</code>. ({dbError})
             </p>
           </div>
         </div>
@@ -194,10 +194,11 @@ export default function ProductsPage() {
       {toast && (
         <div className="fixed bottom-6 right-6 z-50">
           <div
-            className={`flex items-center gap-2.5 px-4 py-3 shadow-2xl border text-xs sm:text-sm font-semibold ${
+            style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
+            className={`flex items-center gap-2.5 px-4 py-3 border text-xs sm:text-sm font-medium ${
               toast.type === 'success'
-                ? 'bg-[#111111] text-emerald-300 border-emerald-500/50'
-                : 'bg-[#111111] text-[#ff8a3d] border-[#ff6b1a]/60'
+                ? 'bg-[#FAF8F5] text-[#1C1917] border-[#1C1917]'
+                : 'bg-[#FAF8F5] text-[#C84B31] border-[#C84B31]'
             }`}
           >
             {toast.type === 'success' ? (

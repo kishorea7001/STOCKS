@@ -25,39 +25,38 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`bg-[#111111] border border-white/10 transition-colors duration-200 ${
-        hoverEffect ? 'hover:border-[#ff6b1a]/50' : ''
+      style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
+      className={`bg-[#FAF8F5] border border-[#D8D2C8] transition-colors duration-200 ${
+        hoverEffect ? 'hover:border-[#1C1917]' : ''
       } ${className}`}
     >
       {(title || icon || action) && (
         <div
-          className={`flex items-center justify-between px-6 pt-6 pb-3 md:px-7 md:pt-7 md:pb-4 ${
-            borderHeader ? 'border-b border-white/10 pb-4 md:pb-5' : 'border-b border-white/[0.06]'
+          className={`flex items-center justify-between gap-3 px-5 pt-5 pb-3.5 md:px-7 md:pt-6 md:pb-4 border-b border-[#E2DDD5] ${
+            borderHeader ? 'bg-[#EFECE6]' : ''
           }`}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             {icon && (
-              <div className="flex items-center justify-center shrink-0 text-[#ff6b1a]">
+              <div className="flex h-8 w-8 items-center justify-center shrink-0 border border-[#E2DDD5] bg-[#F3F0EA] text-[#1C1917]">
                 {icon}
               </div>
             )}
-            <div>
+            <div className="min-w-0">
               {title && (
-                <h3 className="text-base md:text-lg font-bold text-white tracking-tight">
+                <h3 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-2xl md:text-[26px] leading-tight text-[#1C1917] tracking-[-0.015em]">
                   {title}
                 </h3>
               )}
               {subtitle && (
-                <p className="text-xs md:text-sm text-neutral-400 mt-0.5">
-                  {subtitle}
-                </p>
+                <p className="text-xs text-[#78716C] mt-0.5">{subtitle}</p>
               )}
             </div>
           </div>
           {action && <div className="shrink-0">{action}</div>}
         </div>
       )}
-      <div className={`p-6 md:p-7 ${title || icon || action ? 'pt-4 md:pt-5' : ''} ${bodyClassName}`}>
+      <div className={`p-5 md:p-7 ${title || icon || action ? 'pt-4 md:pt-5' : ''} ${bodyClassName}`}>
         {children}
       </div>
     </div>

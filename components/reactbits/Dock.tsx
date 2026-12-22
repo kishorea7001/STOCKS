@@ -22,17 +22,17 @@ export function Dock({ items, className = '' }: DockProps) {
   return (
     <nav
       aria-label="Quick Dock Navigation"
-      className={`pointer-events-auto inline-flex items-end gap-1.5 sm:gap-2 border border-white/15 bg-[#0f0f0f]/95 backdrop-blur-xl px-2.5 py-2 shadow-[0_16px_44px_rgba(0,0,0,0.65)] ${className}`}
+      style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
+      className={`pointer-events-auto inline-flex items-end gap-1.5 sm:gap-2 border border-[#D8D2C8] bg-[#FAF8F5] px-2 py-1.5 ${className}`}
     >
       {items.map((item, idx) => {
         const dist = hoveredIdx === null ? 99 : Math.abs(hoveredIdx - idx);
-        const scale = dist === 0 ? 1.22 : dist === 1 ? 1.08 : 1;
-        const translateY = dist === 0 ? -6 : dist === 1 ? -2 : 0;
+        const translateY = dist === 0 ? -4 : dist === 1 ? -2 : 0;
 
         return (
           <div key={item.key} className="relative flex flex-col items-center">
             {hoveredIdx === idx && (
-              <span className="pointer-events-none absolute -top-8 whitespace-nowrap border border-white/15 bg-[#141414] px-2 py-0.5 text-[11px] font-semibold text-white shadow-md">
+              <span className="pointer-events-none absolute -top-8 whitespace-nowrap border border-[#1C1917] bg-[#1C1917] px-2 py-0.5 text-[10px] font-mono uppercase tracking-[0.06em] text-[#FAF8F5]">
                 {item.label}
               </span>
             )}
@@ -42,18 +42,16 @@ export function Dock({ items, className = '' }: DockProps) {
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
               aria-label={item.label}
-              style={{
-                transform: `translateY(${translateY}px) scale(${scale})`,
-              }}
-              className={`relative flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center border transition-all duration-150 cursor-pointer ${
+              style={{ transform: `translateY(${translateY}px)` }}
+              className={`relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center border transition-all duration-150 cursor-pointer ${
                 item.active
-                  ? 'bg-white text-[#0a0a0a] border-white'
-                  : 'bg-[#161616] text-neutral-300 border-white/10 hover:border-[#ff6b1a] hover:text-[#ff6b1a]'
+                  ? 'bg-[#1C1917] text-[#FAF8F5] border-[#1C1917]'
+                  : 'bg-[#F3F0EA] text-[#78716C] border-[#E2DDD5] hover:border-[#1C1917] hover:text-[#1C1917]'
               }`}
             >
               {item.icon}
               {item.badge !== undefined && item.badge > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center bg-[#ff6b1a] px-1 text-[10px] font-mono font-bold text-black">
+                <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center bg-[#C84B31] px-1 text-[9px] font-mono tabular-nums font-medium text-[#FAF8F5]">
                   {item.badge}
                 </span>
               )}

@@ -60,28 +60,31 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
 
   return (
     <section aria-label="Dashboard Overview" className={className}>
-      <div className="h-full bg-[#111111] border border-white/10 p-6 md:p-7">
+      <div
+        style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
+        className="h-full bg-[#FAF8F5] border border-[#D8D2C8] p-5 md:p-7"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 md:pb-6 border-b border-white/[0.06] mb-4">
+        <div className="flex items-center justify-between pb-4 border-b border-[#E2DDD5] mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center bg-[#ff6b1a]/15 border border-[#ff6b1a]/30 text-[#ff6b1a]">
-              <BarChart2 className="h-5 w-5" />
+            <div className="flex h-8 w-8 items-center justify-center bg-[#F3F0EA] border border-[#E2DDD5] text-[#1C1917]">
+              <BarChart2 className="h-4 w-4 stroke-[1.75]" />
             </div>
-            <h3 className="text-base md:text-lg font-bold text-white tracking-tight">
-              Dashboard Overview
+            <h3 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-2xl leading-tight text-[#1C1917]">
+              Weekly Movement
             </h3>
           </div>
 
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-white/15 bg-[#161616] text-xs font-semibold text-neutral-200 hover:border-[#ff6b1a]/60 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E2DDD5] bg-[#F3F0EA] text-[11px] font-mono uppercase tracking-[0.06em] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] transition-colors cursor-pointer"
           >
             <span>This Month</span>
-            <ChevronDown className="h-3.5 w-3.5 text-neutral-400" />
+            <ChevronDown className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        {/* Smooth Line Chart */}
+        {/* Flat Editorial Line Chart (Zero Gradients, Zero Glows) */}
         <div className="w-full overflow-hidden select-none">
           <svg
             viewBox={`0 0 ${svgWidth} 220`}
@@ -89,52 +92,30 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
           >
-            <defs>
-              <linearGradient
-                id="overview-area-gradient"
-                x1="0"
-                y1="0"
-                x2="0"
-                y2="1"
-              >
-                <stop offset="0%" stopColor="#ff6b1a" stopOpacity="0.32" />
-                <stop offset="65%" stopColor="#ff6b1a" stopOpacity="0.08" />
-                <stop offset="100%" stopColor="#ff6b1a" stopOpacity="0.0" />
-              </linearGradient>
-
-              <filter id="point-glow" x="-50%" y="-50%" width="200%" height="200%">
-                <feDropShadow
-                  dx="0"
-                  dy="0"
-                  stdDeviation="3"
-                  floodColor="#ff6b1a"
-                  floodOpacity="0.65"
-                />
-              </filter>
-            </defs>
-
             <line
               x1={startX}
               y1={topY}
               x2={endX}
               y2={topY}
-              stroke="rgba(255,255,255,0.06)"
+              stroke="#E2DDD5"
               strokeWidth="1"
+              strokeDasharray="3 4"
             />
             <line
               x1={startX}
               y1={midY}
               x2={endX}
               y2={midY}
-              stroke="rgba(255,255,255,0.06)"
+              stroke="#E2DDD5"
               strokeWidth="1"
+              strokeDasharray="3 4"
             />
             <line
               x1={startX}
               y1={baselineY}
               x2={endX}
               y2={baselineY}
-              stroke="rgba(255,255,255,0.14)"
+              stroke="#1C1917"
               strokeWidth="1"
             />
 
@@ -142,7 +123,7 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
               x="38"
               y={topY + 4}
               textAnchor="end"
-              className="text-[11px] font-mono fill-neutral-500 select-none"
+              className="text-[11px] font-mono fill-[#78716C] select-none"
             >
               100
             </text>
@@ -150,7 +131,7 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
               x="38"
               y={midY + 4}
               textAnchor="end"
-              className="text-[11px] font-mono fill-neutral-500 select-none"
+              className="text-[11px] font-mono fill-[#78716C] select-none"
             >
               50
             </text>
@@ -158,18 +139,20 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
               x="38"
               y={baselineY + 4}
               textAnchor="end"
-              className="text-[11px] font-mono fill-neutral-500 select-none"
+              className="text-[11px] font-mono fill-[#78716C] select-none"
             >
               0
             </text>
 
-            <path d={areaPath} fill="url(#overview-area-gradient)" />
+            {/* Flat warm parchment area fill */}
+            <path d={areaPath} fill="#EFECE6" />
 
+            {/* Crisp charcoal editorial line */}
             <path
               d={smoothCurve}
               fill="none"
-              stroke="#ff6b1a"
-              strokeWidth="2.75"
+              stroke="#1C1917"
+              strokeWidth="2.25"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -179,18 +162,17 @@ export function DashboardOverviewCard({ className = '' }: { className?: string }
                 <circle
                   cx={pt.x}
                   cy={pt.y}
-                  r="4.5"
-                  fill="#ff6b1a"
-                  stroke="#0a0a0a"
+                  r="4"
+                  fill="#FAF8F5"
+                  stroke="#1C1917"
                   strokeWidth="2"
-                  filter="url(#point-glow)"
-                  className="transition-transform duration-200 hover:scale-125 cursor-pointer"
+                  className="cursor-pointer"
                 />
                 <text
                   x={pt.x}
                   y="204"
                   textAnchor="middle"
-                  className="text-[11.5px] font-mono fill-neutral-400 select-none"
+                  className="text-[11px] font-mono fill-[#78716C] select-none"
                 >
                   {pt.day}
                 </text>

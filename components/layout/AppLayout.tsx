@@ -4,9 +4,7 @@ import React, { useState } from 'react';
 import { WindowBar } from './WindowBar';
 import { Sidebar, NavItemKey } from './Sidebar';
 import { X, Menu, Home, Box, Gift, Bell, Settings, Mic } from 'lucide-react';
-import { Aurora } from '../reactbits/Aurora';
 import { Dock } from '../reactbits/Dock';
-import { PixelBrandMark } from '../landing/PixelIcons';
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -40,35 +38,37 @@ export function AppLayout({
 
   return (
     <div
-      className={`h-screen w-screen overflow-hidden flex flex-col bg-[#0a0a0a] font-sans text-white ${className}`}
+      className={`tactile-scope h-dvh w-full overflow-hidden flex flex-col bg-[#F3F0EA] font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif] text-[#1C1917] ${className}`}
     >
-      {/* Top Desktop Window Bar */}
+      {/* Top Editorial Window Bar */}
       <WindowBar title="TalkStock" />
 
       {/* Mobile Top Header Bar */}
-      <div className="md:hidden flex items-center justify-between px-4 py-2.5 bg-[#0a0a0a] border-b border-white/10 shrink-0 z-20">
+      <div className="md:hidden flex items-center justify-between px-4 py-2.5 bg-[#FAF8F5] border-b border-[#E2DDD5] shrink-0 z-20">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open sidebar navigation"
-            className="flex h-9 w-9 items-center justify-center bg-[#121212] border border-white/15 text-neutral-200 hover:border-[#ff6b1a] transition-colors cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center bg-[#F3F0EA] border border-[#E2DDD5] text-[#1C1917] hover:border-[#1C1917] transition-colors cursor-pointer"
           >
             <Menu className="h-5 w-5" />
           </button>
           <div className="flex items-center gap-2">
-            <PixelBrandMark className="h-5 w-5" />
-            <span className="font-bold text-white text-sm">TalkStock</span>
+            <span className="h-2.5 w-2.5 bg-[#1C1917]" aria-hidden="true" />
+            <span className="font-[family-name:'Instrument_Serif',Georgia,serif] text-xl text-[#1C1917] leading-none">
+              TalkStock
+            </span>
           </div>
         </div>
-        <div className="inline-flex items-center gap-1.5 border border-white/15 bg-[#111111] px-2.5 py-1 text-[11px] font-mono font-semibold text-neutral-200">
-          <span className="h-2 w-2 bg-[#ff6b1a] animate-pulse" />
+        <div className="inline-flex items-center gap-1.5 border border-[#E2DDD5] bg-[#F3F0EA] px-2.5 py-1 text-[10px] font-mono tabular-nums tracking-[0.08em] uppercase text-[#78716C]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#1C1917]" />
           <span>LIVE</span>
         </div>
       </div>
 
       {/* Main Desktop/Tablet Container */}
-      <div className="flex-1 flex overflow-hidden bg-[#0a0a0a] relative">
+      <div className="flex-1 flex overflow-hidden bg-[#F3F0EA] relative">
         {/* Desktop Fixed Left Sidebar */}
         <div className="hidden md:flex shrink-0 h-full">
           <Sidebar
@@ -82,21 +82,22 @@ export function AppLayout({
           />
         </div>
 
-        {/* Mobile Navigation Drawer & Backdrop */}
+        {/* Mobile Navigation Drawer & Light Matte Backdrop */}
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 md:hidden flex animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-50 md:hidden flex">
             <div
-              className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity"
+              style={{ backgroundColor: 'rgba(28, 25, 23, 0.28)' }}
+              className="fixed inset-0"
               onClick={() => setMobileMenuOpen(false)}
             />
 
-            <div className="relative flex w-[236px] flex-col bg-[#0a0a0a] shadow-2xl z-10 border-r border-white/10">
+            <div className="relative flex w-[240px] flex-col bg-[#FAF8F5] z-10 border-r border-[#1C1917]">
               <div className="absolute top-3.5 right-3.5 z-20">
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close navigation drawer"
-                  className="flex h-8 w-8 items-center justify-center bg-[#141414] border border-white/15 text-neutral-400 hover:text-white cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center bg-[#F3F0EA] border border-[#E2DDD5] text-[#78716C] hover:text-[#1C1917] hover:border-[#1C1917] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -114,25 +115,18 @@ export function AppLayout({
           </div>
         )}
 
-        {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto bg-[#0a0a0a] relative">
-          {/* Warm Orange Ambient Aurora */}
-          <Aurora
-            opacity={0.14}
-            colorStops={['#ff6b1a', '#ea580c', '#7c2d12']}
-            speed={0.45}
-          />
-
-          {/* Subtle Hatched Top Accent Band */}
-          <div className="h-4 w-full border-b border-white/10 hatched-divider relative z-10" />
+        {/* Main Content Area — Matte Warm Stone Canvas */}
+        <main className="flex-1 overflow-y-auto bg-[#F3F0EA] relative">
+          {/* Thin editorial rule band */}
+          <div className="h-1.5 w-full border-b border-[#E2DDD5] bg-[#EFECE6]" aria-hidden="true" />
 
           {/* Inner Content Container */}
-          <div className="relative z-10 max-w-7xl mx-auto p-5 sm:p-6 md:p-8 lg:p-10 pb-28 animate-in fade-in duration-200">
+          <div className="relative z-10 max-w-7xl mx-auto p-4 sm:p-6 md:p-8 lg:p-10 pb-28">
             {children}
           </div>
 
-          {/* Floating Dock Navigation */}
-          <div className="pointer-events-none sticky bottom-4 z-30 flex justify-center px-4 pb-2">
+          {/* Floating Matte Index Dock */}
+          <div className="pointer-events-none sticky bottom-4 z-30 flex justify-center px-3 pb-2">
             <Dock
               items={[
                 {
@@ -159,7 +153,7 @@ export function AppLayout({
                 {
                   key: 'voice',
                   label: isListening ? 'Listening...' : 'Voice Mic',
-                  icon: <Mic className={`h-4 w-4 sm:h-5 sm:w-5 ${isListening ? 'animate-pulse text-[#ff6b1a]' : ''}`} />,
+                  icon: <Mic className="h-4 w-4 sm:h-5 sm:w-5" />,
                   active: isListening,
                   onClick: () => onOpenVoice?.(),
                 },

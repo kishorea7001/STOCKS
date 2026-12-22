@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Mic, MessageSquare, Volume2, Sparkles, CheckCircle2, AlertCircle, Send } from 'lucide-react';
+import { Mic, MessageSquare, Volume2, CheckCircle2, AlertCircle, Send } from 'lucide-react';
 
 export interface VoiceInteractionCardProps {
   isListening?: boolean;
@@ -35,55 +35,39 @@ export function VoiceInteractionCard({
 
   return (
     <section aria-label="Voice Command Interaction" className={className}>
-      <div className="relative overflow-hidden border border-white/15 bg-gradient-to-r from-[#141414] via-[#17110d] to-[#241208] p-6 md:p-8 lg:p-9 transition-all duration-300">
-        {/* Warm Orange Radial Glow */}
-        <div
-          className={`pointer-events-none absolute -left-10 top-1/2 -translate-y-1/2 h-60 w-60 rounded-full transition-opacity duration-500 blur-3xl ${
-            isListening ? 'bg-[#ff6b1a]/30 opacity-100 scale-125' : 'bg-[#ff6b1a]/15 opacity-80'
-          }`}
-        />
-
-        <div className="relative z-10 flex flex-col md:flex-row items-center gap-7 md:gap-9">
-          {/* Left: Circular Microphone Control with Concentric Rings */}
+      <div
+        style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
+        className="relative border border-[#D8D2C8] bg-[#EFECE6] p-5 md:p-8 transition-colors duration-200"
+      >
+        <div className="relative z-10 flex flex-col md:flex-row items-center gap-6 md:gap-8">
+          {/* Left: Matte Tactile Circular Microphone Control */}
           <div className="relative flex items-center justify-center shrink-0">
             <div
-              className={`h-32 w-32 md:h-36 md:w-36 rounded-full border flex items-center justify-center transition-all duration-300 ${
+              className={`h-28 w-28 md:h-32 md:w-32 rounded-full border flex items-center justify-center transition-colors ${
                 isListening
-                  ? 'scale-110 border-[#ff6b1a]/70 bg-[#ff6b1a]/15 shadow-[0_0_45px_rgba(255,107,26,0.35)] animate-pulse'
-                  : 'border-[#ff6b1a]/30 bg-[#ff6b1a]/5'
+                  ? 'border-[#1C1917] bg-[#DFD9CE]'
+                  : 'border-[#D8D2C8] bg-[#F3F0EA]'
               }`}
             >
               <div
-                className={`h-24 w-24 md:h-28 md:w-28 rounded-full border flex items-center justify-center transition-all duration-300 ${
+                className={`h-20 w-20 md:h-24 md:w-24 rounded-full border flex items-center justify-center transition-colors ${
                   isListening
-                    ? 'border-[#ff6b1a]/80 bg-[#ff6b1a]/20 scale-105'
-                    : 'border-[#ff6b1a]/35 bg-[#ff6b1a]/10'
+                    ? 'border-[#1C1917] bg-[#FAF8F5]'
+                    : 'border-[#E2DDD5] bg-[#FAF8F5]'
                 }`}
               >
-                <div
-                  className={`h-18 w-18 md:h-20 md:w-20 rounded-full border flex items-center justify-center transition-all duration-300 ${
+                <button
+                  type="button"
+                  onClick={onMicClick}
+                  className={`flex h-14 w-14 md:h-16 md:w-16 items-center justify-center rounded-full border transition-colors cursor-pointer ${
                     isListening
-                      ? 'border-[#ff8a3d] bg-[#ff6b1a]/30'
-                      : 'border-[#ff6b1a]/45 bg-[#ff6b1a]/15'
+                      ? 'bg-[#C84B31] text-[#FAF8F5] border-[#C84B31]'
+                      : 'bg-[#1C1917] text-[#FAF8F5] border-[#1C1917] hover:bg-[#322d2a]'
                   }`}
+                  aria-label={isListening ? 'Stop listening' : 'Tap to speak voice command'}
                 >
-                  <button
-                    type="button"
-                    onClick={onMicClick}
-                    className={`relative flex h-14 w-14 md:h-16 md:w-16 items-center justify-center rounded-full transition-all duration-300 active:scale-95 cursor-pointer ${
-                      isListening
-                        ? 'bg-[#ff6b1a] text-black shadow-[0_0_35px_rgba(255,107,26,0.8)] scale-110 ring-4 ring-[#ff6b1a]/40'
-                        : 'bg-gradient-to-tr from-[#ea580c] via-[#ff6b1a] to-[#fb923c] text-black shadow-[0_0_28px_rgba(255,107,26,0.45)] hover:scale-105'
-                    }`}
-                    aria-label={isListening ? 'Stop listening' : 'Tap to speak voice command'}
-                  >
-                    <Mic
-                      className={`h-7 w-7 md:h-8 md:w-8 stroke-[2.3] ${
-                        isListening ? 'animate-bounce' : ''
-                      }`}
-                    />
-                  </button>
-                </div>
+                  <Mic className="h-6 w-6 md:h-7 md:w-7 stroke-[1.75]" />
+                </button>
               </div>
             </div>
           </div>
@@ -92,78 +76,69 @@ export function VoiceInteractionCard({
           <div className="flex-1 w-full text-center md:text-left space-y-3">
             <div>
               <div className="flex items-center justify-center md:justify-start gap-2.5">
-                <h3 className="text-2xl md:text-3xl font-bold text-white tracking-tight leading-tight">
-                  {isListening ? 'Listening to Microphone...' : 'Tap to Speak'}
+                <h3 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-3xl md:text-4xl text-[#1C1917] tracking-[-0.02em] leading-none">
+                  {isListening ? 'Listening to Microphone…' : 'Tap to Speak'}
                 </h3>
                 {isListening && (
-                  <span className="inline-flex items-center gap-1.5 bg-[#ff6b1a] text-black text-xs font-mono font-bold px-2.5 py-0.5 animate-pulse">
-                    <span className="h-2 w-2 bg-black animate-ping" />
+                  <span className="inline-flex items-center gap-1.5 border border-[#C84B31] text-[#C84B31] bg-[#FAF8F5] text-[10px] font-mono tabular-nums uppercase tracking-[0.08em] px-2 py-0.5">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#C84B31]" />
                     REC
                   </span>
                 )}
               </div>
-              <p className="text-xs sm:text-sm text-neutral-400 font-medium mt-1">
+              <p className="text-xs sm:text-sm text-[#78716C] mt-1">
                 {isListening
                   ? 'Speak clearly into your microphone now:'
-                  : 'Say something like:'}
+                  : 'Dictate stock counts in plain English or Hinglish, or type below.'}
               </p>
             </div>
 
-            <div className="border border-white/10 bg-[#0a0a0a]/90 p-4 md:p-5 space-y-3">
+            <div className="border border-[#D8D2C8] bg-[#FAF8F5] p-4 md:p-5 space-y-3">
               {isListening ? (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#ff8a3d] flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 animate-spin" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#78716C]">
                       Live Speech Recognition Active
                     </span>
                     <button
                       type="button"
                       onClick={onMicClick}
-                      className="text-xs font-semibold text-rose-400 bg-rose-500/15 border border-rose-500/30 hover:bg-rose-500/25 px-2.5 py-1 transition cursor-pointer"
+                      className="text-xs font-medium text-[#1C1917] bg-[#F3F0EA] border border-[#D8D2C8] hover:border-[#1C1917] px-2.5 py-1 transition-colors cursor-pointer"
                     >
                       Stop Listening
                     </button>
                   </div>
 
-                  <div className="p-3.5 bg-[#121212] border border-white/10 text-left space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="text-[11px] font-mono font-bold text-[#ff6b1a] uppercase tracking-wider flex items-center gap-1.5">
-                        <Volume2 className="h-3.5 w-3.5" />
-                        <span>Live Speech Transcript:</span>
+                  <div className="p-3 bg-[#F3F0EA] border border-[#E2DDD5] text-left space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[10px] font-mono uppercase tracking-[0.08em] text-[#78716C] flex items-center gap-1.5">
+                        <Volume2 className="h-3.5 w-3.5 text-[#1C1917]" />
+                        <span>Transcript</span>
                       </div>
                       {liveTranscript && (
                         <button
                           type="button"
                           onClick={() => onSelectExample?.(liveTranscript)}
-                          className="px-2.5 py-1 bg-white hover:bg-neutral-200 text-[#0a0a0a] text-xs font-bold transition cursor-pointer"
+                          className="px-2.5 py-1 bg-[#1C1917] hover:bg-[#322d2a] text-[#FAF8F5] text-xs font-medium cursor-pointer"
                         >
                           Apply Command →
                         </button>
                       )}
                     </div>
-                    <p className="text-sm md:text-base font-bold text-white min-h-[24px]">
-                      {liveTranscript ? `“${liveTranscript}”` : (
-                        <span className="text-neutral-500 italic font-normal">
-                          Listening... speak now (e.g. &ldquo;Update rice count to 50&rdquo; or &ldquo;Sold 5 packets of milk&rdquo;)
+                    <p className="text-sm font-medium text-[#1C1917] min-h-[24px]">
+                      {liveTranscript ? (
+                        `“${liveTranscript}”`
+                      ) : (
+                        <span className="text-[#78716C] italic font-normal">
+                          Listening… try “Update rice count to 50” or “Sold 5 packets of milk”
                         </span>
                       )}
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-center gap-1.5 h-6 py-1">
-                    {['h-2.5', 'h-5', 'h-6', 'h-4', 'h-6', 'h-3.5', 'h-5', 'h-6', 'h-4', 'h-2.5'].map((h, i) => (
-                      <span
-                        key={i}
-                        className={`w-1.5 ${h} bg-[#ff6b1a] animate-pulse`}
-                        style={{ animationDelay: `${i * 80}ms` }}
-                      />
-                    ))}
-                  </div>
-
-                  <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-white/10">
-                    <span className="text-[11px] font-medium text-neutral-500">
-                      Or tap to test:
+                  <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-[#E2DDD5]">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.06em] text-[#78716C]">
+                      Quick tests:
                     </span>
                     {[
                       '5kg rice left',
@@ -176,7 +151,7 @@ export function VoiceInteractionCard({
                         key={cmd}
                         type="button"
                         onClick={() => onSelectExample?.(cmd)}
-                        className="text-xs font-semibold text-neutral-200 bg-[#161616] border border-white/10 hover:border-[#ff6b1a] hover:text-[#ff8a3d] px-2.5 py-1 transition cursor-pointer"
+                        className="text-xs text-[#1C1917] bg-[#F3F0EA] border border-[#E2DDD5] hover:border-[#1C1917] px-2.5 py-1 transition-colors cursor-pointer"
                       >
                         &ldquo;{cmd}&rdquo;
                       </button>
@@ -186,71 +161,45 @@ export function VoiceInteractionCard({
               ) : (
                 <div className="space-y-3">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-7 w-7 items-center justify-center bg-[#ff6b1a]/15 border border-[#ff6b1a]/30 text-[#ff6b1a] shrink-0 mt-0.5">
-                      <MessageSquare className="h-4 w-4 stroke-[2.2]" />
+                    <div className="flex h-7 w-7 items-center justify-center bg-[#F3F0EA] border border-[#E2DDD5] text-[#1C1917] shrink-0 mt-0.5">
+                      <MessageSquare className="h-3.5 w-3.5 stroke-[1.75]" />
                     </div>
 
-                    <div className="flex-1 text-left space-y-1.5 text-xs md:text-[13px] font-semibold text-neutral-300 leading-relaxed">
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <div className="flex-1 text-left flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[#78716C]">
+                      {[
+                        '5kg rice left',
+                        'Sold 5 packets of milk',
+                        'Update rice count to 50',
+                        '2 kg sugar left',
+                        'Restock all',
+                      ].map((cmd) => (
                         <button
+                          key={cmd}
                           type="button"
-                          onClick={() => onSelectExample?.('5kg rice left')}
-                          className="text-[#ff8a3d] hover:text-white transition-colors text-left cursor-pointer hover:underline"
+                          onClick={() => onSelectExample?.(cmd)}
+                          className="px-2 py-0.5 border border-[#E2DDD5] bg-[#F3F0EA] text-[#1C1917] hover:border-[#1C1917] transition-colors cursor-pointer"
                         >
-                          &ldquo;5kg rice left&rdquo;
+                          &ldquo;{cmd}&rdquo;
                         </button>
-                        <span className="text-neutral-600 hidden sm:inline">|</span>
-                        <button
-                          type="button"
-                          onClick={() => onSelectExample?.('Sold 5 packets of milk')}
-                          className="hover:text-[#ff8a3d] transition-colors text-left cursor-pointer hover:underline"
-                        >
-                          &ldquo;Sold 5 packets of milk&rdquo;
-                        </button>
-                        <span className="text-neutral-600 hidden sm:inline">|</span>
-                        <button
-                          type="button"
-                          onClick={() => onSelectExample?.('Update rice count to 50')}
-                          className="hover:text-[#ff8a3d] transition-colors text-left cursor-pointer hover:underline"
-                        >
-                          &ldquo;Update rice count to 50&rdquo;
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                        <button
-                          type="button"
-                          onClick={() => onSelectExample?.('2 kg sugar left')}
-                          className="hover:text-[#ff8a3d] transition-colors text-left cursor-pointer hover:underline text-neutral-400"
-                        >
-                          &ldquo;2 kg sugar left&rdquo;
-                        </button>
-                        <span className="text-neutral-600 hidden sm:inline">|</span>
-                        <button
-                          type="button"
-                          onClick={() => onSelectExample?.('Restock all')}
-                          className="text-emerald-400 hover:text-emerald-300 font-semibold cursor-pointer hover:underline text-left"
-                        >
-                          &ldquo;Restock all&rdquo;
-                        </button>
-                      </div>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Fallback Command Input */}
+                  {/* Manual Command Input */}
                   <form
                     onSubmit={handleFormSubmit}
-                    className="flex items-center gap-2 pt-2.5 border-t border-white/10"
+                    className="flex items-center gap-2 pt-3 border-t border-[#E2DDD5]"
                   >
                     <input
                       type="text"
                       value={typedInput}
                       onChange={(e) => setTypedInput(e.target.value)}
                       placeholder='Type a command e.g. "Sold 5 milk" or "Update rice to 50"'
-                      className="flex-1 text-xs px-3 py-2 border border-white/15 bg-[#121212] focus:outline-none focus:border-[#ff6b1a] text-white placeholder:text-neutral-500"
+                      className="flex-1 text-xs px-3 py-2 border border-[#E2DDD5] bg-[#F3F0EA] focus:outline-none focus:border-[#1C1917] text-[#1C1917] placeholder:text-[#78716C]"
                     />
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-neutral-200 text-[#0a0a0a] text-xs font-bold cursor-pointer transition"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1C1917] hover:bg-[#322d2a] text-[#FAF8F5] text-xs font-medium cursor-pointer transition-colors"
                     >
                       <Send className="h-3 w-3" />
                       <span>Execute</span>
@@ -260,15 +209,15 @@ export function VoiceInteractionCard({
               )}
 
               {speechError && (
-                <div className="flex items-center gap-2 p-2.5 bg-[#ff6b1a]/15 border border-[#ff6b1a]/40 text-xs text-[#ffb085]">
-                  <AlertCircle className="h-4 w-4 text-[#ff6b1a] shrink-0" />
+                <div className="flex items-center gap-2 p-2.5 bg-[#FAF8F5] border border-[#C84B31] text-xs text-[#C84B31]">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
                   <span>{speechError}</span>
                 </div>
               )}
 
               {speechFeedback && !isListening && (
-                <div className="flex items-center gap-2 p-2.5 bg-emerald-500/15 border border-emerald-500/35 text-xs text-emerald-300 font-medium animate-in fade-in">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                <div className="flex items-center gap-2 p-2.5 bg-[#EFECE6] border border-[#D8D2C8] text-xs text-[#1C1917] font-medium">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>{speechFeedback}</span>
                 </div>
               )}
