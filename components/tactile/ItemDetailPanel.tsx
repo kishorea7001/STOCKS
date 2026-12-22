@@ -93,9 +93,6 @@ export function ItemDetailPanel({
                   <span className="inline-block px-2 py-0.5 border border-[#E2DDD5] bg-[#F3F0EA] text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
                     {item.category}
                   </span>
-                  <span className="font-mono tabular-nums text-[11px] tracking-[0.06em] text-[#78716C]">
-                    {item.sku}
-                  </span>
                   {isLowStock && (
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[#C84B31] text-[#C84B31] text-[10px] font-mono uppercase tracking-[0.06em]">
                       <AlertCircle className="h-3 w-3 shrink-0" />

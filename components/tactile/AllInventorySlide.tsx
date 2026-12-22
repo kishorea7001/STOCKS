@@ -18,7 +18,7 @@ export interface AllInventorySlideProps {
     itemId: string,
     updates: Pick<
       TactileInventoryItem,
-      'name' | 'sku' | 'category' | 'stockCount' | 'reorderThreshold' | 'unitPrice' | 'supplier'
+      'name' | 'category' | 'stockCount' | 'reorderThreshold' | 'unitPrice' | 'supplier'
     >,
     note?: string
   ) => void;
@@ -49,7 +49,6 @@ export function AllInventorySlide({
   const [isAdding, setIsAdding] = useState(false);
 
   const [newName, setNewName] = useState('');
-  const [newSku, setNewSku] = useState('');
   const [newCategory, setNewCategory] = useState<string>('Grains');
   const [newStock, setNewStock] = useState('25');
   const [newThreshold, setNewThreshold] = useState('12');
@@ -69,7 +68,6 @@ export function AllInventorySlide({
       const matchesQuery =
         !q ||
         item.name.toLowerCase().includes(q) ||
-        item.sku.toLowerCase().includes(q) ||
         item.supplier.toLowerCase().includes(q);
       return matchesCat && matchesQuery;
     });
@@ -88,18 +86,17 @@ export function AllInventorySlide({
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = newName.trim();
-    const trimmedSku = newSku.trim().toUpperCase();
     const trimmedSupplier = newSupplier.trim();
     const parsedStock = Number(newStock);
     const parsedThreshold = Number(newThreshold);
     const parsedPrice = Number(newPrice);
 
-    if (!trimmedName || !trimmedSku || !trimmedSupplier) {
-      setAddError('Name, SKU, and supplier are required.');
+    if (!trimmedName || !trimmedSupplier) {
+      setAddError('Item name and supplier are required.');
       return;
     }
-    if (items.some((item) => item.sku.toLowerCase() === trimmedSku.toLowerCase())) {
-      setAddError('An item with this SKU already exists.');
+    if (items.some((item) => item.name.toLowerCase() === trimmedName.toLowerCase())) {
+      setAddError('An item with this name already exists.');
       return;
     }
     if (!Number.isFinite(parsedStock) || parsedStock < 0) {
@@ -117,7 +114,6 @@ export function AllInventorySlide({
 
     onCreate({
       name: trimmedName,
-      sku: trimmedSku,
       category: newCategory,
       stockCount: Math.round(parsedStock),
       reorderThreshold: Math.round(parsedThreshold),
@@ -126,7 +122,6 @@ export function AllInventorySlide({
     });
 
     setNewName('');
-    setNewSku('');
     setNewStock('25');
     setNewThreshold('12');
     setNewPrice('60');
@@ -164,7 +159,7 @@ export function AllInventorySlide({
         <div className="flex flex-wrap items-center justify-between sm:justify-start gap-3 sm:gap-5">
           <div className="flex items-center gap-4 sm:gap-6 border-l-0 sm:border-l border-[#E2DDD5] pl-0 sm:pl-5">
             <div>
-              <p className="text-[10px] uppercase tracking-[0.08em] text-[#78716C]">SKUs</p>
+              <p className="text-[10px] uppercase tracking-[0.08em] text-[#78716C]">Items</p>
               <p className="font-mono tabular-nums text-base sm:text-lg font-medium text-[#1C1917]">
                 {items.length}
               </p>
@@ -230,7 +225,7 @@ export function AllInventorySlide({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, SKU, or supplier..."
+            placeholder="Search item name or supplier..."
             className="w-full pl-9 pr-3 py-1.5 bg-[#F3F0EA] border border-[#E2DDD5] text-xs text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#1C1917]"
           />
         </div>
@@ -319,7 +314,7 @@ export function AllInventorySlide({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <input
               type="text"
               required
@@ -327,14 +322,6 @@ export function AllInventorySlide({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               className="px-2.5 py-1.5 text-xs bg-[#FAF8F5] border border-[#E2DDD5] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
-            />
-            <input
-              type="text"
-              required
-              placeholder="SKU (e.g. SKU-SPC-09)"
-              value={newSku}
-              onChange={(e) => setNewSku(e.target.value)}
-              className="px-2.5 py-1.5 text-xs font-mono tabular-nums bg-[#FAF8F5] border border-[#E2DDD5] text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
             />
             <select
               value={newCategory}

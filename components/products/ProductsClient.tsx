@@ -10,6 +10,7 @@ import {
   fetchCurrentUser,
   logoutUser,
   createInventoryProduct,
+  updateInventoryProduct,
   adjustInventoryStock,
   confirmInventoryBatch,
   deleteInventoryProduct,
@@ -142,6 +143,27 @@ export default function ProductsPage() {
     }
   };
 
+  const handleEditProduct = async (
+    productId: string,
+    updates: Omit<ProductItem, 'id'>
+  ) => {
+    try {
+      const updated = await updateInventoryProduct(productId, {
+        ...updates,
+        rawTranscript: `Edited product details for "${updates.name}".`,
+      });
+      snapshotVersionRef.current += 1;
+      setProducts((prev) => prev.map((item) => (item.id === productId ? updated : item)));
+      showToast(`Updated "${updated.name}" in PostgreSQL inventory.`, 'success');
+    } catch (error: unknown) {
+      if (error instanceof UnauthorizedError) {
+        handleAuthRedirect();
+        return;
+      }
+      throw error;
+    }
+  };
+
   const handleDeleteProduct = async (productId: string) => {
     const target = products.find((item) => item.id === productId);
     try {
@@ -197,7 +219,6 @@ export default function ProductsPage() {
     () =>
       products.map((p) => ({
         id: p.id,
-        sku: p.id.slice(0, 8).toUpperCase(),
         name: p.name,
         category: p.category,
         unit: p.unit,
@@ -269,6 +290,7 @@ export default function ProductsPage() {
         onRefresh={refreshProducts}
         onAdjustStock={handleAdjustStock}
         onAddProduct={handleAddProduct}
+        onEditProduct={handleEditProduct}
         onDeleteProduct={handleDeleteProduct}
         onOpenInvoice={() => setIsInvoiceOpen(true)}
       />

@@ -324,11 +324,6 @@ function PrintableDocumentSheet({ draft }: { draft: InvoiceDraft }) {
                 <tr key={line.id}>
                   <td className="py-2.5 pr-3 align-top">
                     <p className="font-medium text-[#1C1917] uppercase">{line.name}</p>
-                    {line.sku && (
-                      <p className="font-mono tabular-nums text-[10px] text-[#78716C]">
-                        {line.sku}
-                      </p>
-                    )}
                   </td>
                   <td className="py-2.5 pr-3 align-top font-mono tabular-nums text-[11px] text-[#78716C] whitespace-nowrap">
                     {line.hsn || '—'}
@@ -1196,7 +1191,7 @@ export function InvoiceWaybillModal({
                               >
                                 <label className="col-span-2 sm:col-span-4 block">
                                   <span className="block text-[9px] font-mono uppercase text-[#78716C] mb-0.5">
-                                    Item ({line.sku})
+                                    Item Name
                                   </span>
                                   <input
                                     type="text"

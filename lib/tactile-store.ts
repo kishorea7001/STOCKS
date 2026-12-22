@@ -1,7 +1,7 @@
 export interface TactileInventoryItem {
   id: string;
   name: string;
-  sku: string;
+  sku?: string;
   category: string;
   stockCount: number;
   reorderThreshold: number;
@@ -16,7 +16,7 @@ export interface ActivityEntry {
   id: string;
   itemId: string;
   itemName: string;
-  sku: string;
+  sku?: string;
   type: ActivityType;
   delta?: number;
   previousCount?: number;
@@ -43,7 +43,6 @@ export const INITIAL_TACTILE_ITEMS: TactileInventoryItem[] = [
   {
     id: 'inv-01',
     name: 'Basmati Rice — Reserve',
-    sku: 'SKU-GRN-01',
     category: 'Grains',
     stockCount: 42,
     reorderThreshold: 20,
@@ -54,7 +53,6 @@ export const INITIAL_TACTILE_ITEMS: TactileInventoryItem[] = [
   {
     id: 'inv-02',
     name: 'Cold-Pressed Sunflower Oil',
-    sku: 'SKU-OIL-02',
     category: 'Oils',
     stockCount: 8,
     reorderThreshold: 15,
@@ -65,7 +63,6 @@ export const INITIAL_TACTILE_ITEMS: TactileInventoryItem[] = [
   {
     id: 'inv-03',
     name: 'Assam Single-Origin Tea',
-    sku: 'SKU-BEV-03',
     category: 'Beverages',
     stockCount: 6,
     reorderThreshold: 12,
@@ -76,7 +73,6 @@ export const INITIAL_TACTILE_ITEMS: TactileInventoryItem[] = [
   {
     id: 'inv-04',
     name: 'Unbleached Cane Sugar',
-    sku: 'SKU-GRN-04',
     category: 'Grains',
     stockCount: 34,
     reorderThreshold: 15,
@@ -87,7 +83,6 @@ export const INITIAL_TACTILE_ITEMS: TactileInventoryItem[] = [
   {
     id: 'inv-05',
     name: 'Stone-Ground Wheat Atta',
-    sku: 'SKU-GRN-05',
     category: 'Grains',
     stockCount: 55,
     reorderThreshold: 25,
@@ -98,7 +93,6 @@ export const INITIAL_TACTILE_ITEMS: TactileInventoryItem[] = [
   {
     id: 'inv-06',
     name: 'Organic Toor Dal',
-    sku: 'SKU-PLS-06',
     category: 'Pulses',
     stockCount: 9,
     reorderThreshold: 14,
@@ -109,7 +103,6 @@ export const INITIAL_TACTILE_ITEMS: TactileInventoryItem[] = [
   {
     id: 'inv-07',
     name: 'Artisan Bathing Soap',
-    sku: 'SKU-PRC-07',
     category: 'Care',
     stockCount: 48,
     reorderThreshold: 18,
@@ -120,7 +113,6 @@ export const INITIAL_TACTILE_ITEMS: TactileInventoryItem[] = [
   {
     id: 'inv-08',
     name: 'Butter Marie Biscuits',
-    sku: 'SKU-SNK-08',
     category: 'Bakery',
     stockCount: 29,
     reorderThreshold: 12,
@@ -135,7 +127,6 @@ export const INITIAL_TACTILE_LOG: ActivityEntry[] = [
     id: 'log-01',
     itemId: 'inv-01',
     itemName: 'Basmati Rice — Reserve',
-    sku: 'SKU-GRN-01',
     type: 'RESTOCK',
     delta: 20,
     previousCount: 22,
@@ -147,7 +138,6 @@ export const INITIAL_TACTILE_LOG: ActivityEntry[] = [
     id: 'log-02',
     itemId: 'inv-02',
     itemName: 'Cold-Pressed Sunflower Oil',
-    sku: 'SKU-OIL-02',
     type: 'ADJUST',
     delta: -7,
     previousCount: 15,
@@ -159,7 +149,6 @@ export const INITIAL_TACTILE_LOG: ActivityEntry[] = [
     id: 'log-03',
     itemId: 'inv-06',
     itemName: 'Organic Toor Dal',
-    sku: 'SKU-PLS-06',
     type: 'ADJUST',
     delta: -5,
     previousCount: 14,
@@ -171,7 +160,6 @@ export const INITIAL_TACTILE_LOG: ActivityEntry[] = [
     id: 'log-04',
     itemId: 'inv-04',
     itemName: 'Unbleached Cane Sugar',
-    sku: 'SKU-GRN-04',
     type: 'EDIT',
     previousCount: 34,
     nextCount: 34,
@@ -182,7 +170,6 @@ export const INITIAL_TACTILE_LOG: ActivityEntry[] = [
     id: 'log-05',
     itemId: 'inv-03',
     itemName: 'Assam Single-Origin Tea',
-    sku: 'SKU-BEV-03',
     type: 'ADJUST',
     delta: -4,
     previousCount: 10,
@@ -198,7 +185,7 @@ function isValidInventoryItem(value: unknown): value is TactileInventoryItem {
   return (
     typeof item.id === 'string' &&
     typeof item.name === 'string' &&
-    typeof item.sku === 'string' &&
+    (item.sku === undefined || typeof item.sku === 'string') &&
     typeof item.category === 'string' &&
     typeof item.stockCount === 'number' &&
     Number.isFinite(item.stockCount) &&
@@ -222,7 +209,7 @@ function isValidActivityEntry(value: unknown): value is ActivityEntry {
     typeof entry.id === 'string' &&
     typeof entry.itemId === 'string' &&
     typeof entry.itemName === 'string' &&
-    typeof entry.sku === 'string' &&
+    (entry.sku === undefined || typeof entry.sku === 'string') &&
     typeof entry.type === 'string' &&
     validTypes.has(entry.type) &&
     typeof entry.note === 'string' &&
@@ -313,10 +300,9 @@ export function escapeCsvCell(value: string | number | undefined): string {
 }
 
 export function exportActivityLogCsv(entries: ActivityEntry[]): void {
-  const header = ['Timestamp', 'SKU', 'Item', 'Action', 'Delta', 'Previous', 'Next', 'Note'];
+  const header = ['Timestamp', 'Item', 'Action', 'Delta', 'Previous', 'Next', 'Note'];
   const rows = entries.map((e) => [
     escapeCsvCell(e.timestamp),
-    escapeCsvCell(e.sku),
     escapeCsvCell(e.itemName),
     escapeCsvCell(e.type),
     escapeCsvCell(e.delta ?? ''),

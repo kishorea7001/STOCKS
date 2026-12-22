@@ -155,7 +155,7 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
       itemId: string,
       updates: Pick<
         TactileInventoryItem,
-        'name' | 'sku' | 'category' | 'stockCount' | 'reorderThreshold' | 'unitPrice' | 'supplier'
+        'name' | 'category' | 'stockCount' | 'reorderThreshold' | 'unitPrice' | 'supplier'
       >,
       note?: string
     ) => {
@@ -171,7 +171,7 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
       appendLog({
         itemId: target.id,
         itemName: updates.name,
-        sku: updates.sku,
+        sku: target.sku,
         type: 'EDIT',
         delta: updates.stockCount - target.stockCount || undefined,
         previousCount: target.stockCount,
@@ -268,7 +268,6 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
         id: `log-reset-${Date.now()}`,
         itemId: 'system',
         itemName: 'Sample Dataset',
-        sku: 'SYSTEM',
         type: 'RESET',
         note: 'Restored initial 8 editorial inventory index cards.',
         timestamp: new Date().toISOString(),
@@ -351,7 +350,6 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
     () =>
       items.map((item) => ({
         id: item.id,
-        sku: item.sku,
         name: item.name,
         category: item.category,
         unit: 'units',

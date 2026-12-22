@@ -14,7 +14,7 @@ export interface FanDeckViewProps {
     itemId: string,
     updates: Pick<
       TactileInventoryItem,
-      'name' | 'sku' | 'category' | 'stockCount' | 'reorderThreshold' | 'unitPrice' | 'supplier'
+      'name' | 'category' | 'stockCount' | 'reorderThreshold' | 'unitPrice' | 'supplier'
     >,
     note?: string
   ) => void;
@@ -99,7 +99,7 @@ export function FanDeckView({
 
   const isInteractiveTarget = (target: EventTarget | null): boolean => {
     if (!(target instanceof Element)) return false;
-    return Boolean(target.closest('button, input, select, textarea, a, form'));
+    return Boolean(target.closest('button, input, select, textarea, a, form, label'));
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -205,7 +205,7 @@ export function FanDeckView({
           perspective: isCompact ? '1050px' : '1450px',
           transformStyle: 'preserve-3d',
         }}
-        className={`relative z-10 shrink-0 w-full h-[266px] sm:h-[324px] flex items-center justify-center overflow-visible touch-pan-y ${
+        className={`relative z-10 shrink-0 w-full h-[296px] sm:h-[332px] flex items-center justify-center overflow-visible touch-pan-y ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
@@ -255,7 +255,7 @@ export function FanDeckView({
                   if (didSwipeRef.current) return;
                   if (!isCenter) setActiveIndex(idx);
                 }}
-                className={`absolute w-[232px] sm:w-[292px] h-[248px] sm:h-[282px] ${
+                className={`absolute w-[240px] sm:w-[292px] h-[276px] sm:h-[294px] ${
                   isCenter ? '' : 'cursor-pointer'
                 }`}
               >

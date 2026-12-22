@@ -13,7 +13,7 @@ export interface LowStockSlideProps {
     itemId: string,
     updates: Pick<
       TactileInventoryItem,
-      'name' | 'sku' | 'category' | 'stockCount' | 'reorderThreshold' | 'unitPrice' | 'supplier'
+      'name' | 'category' | 'stockCount' | 'reorderThreshold' | 'unitPrice' | 'supplier'
     >,
     note?: string
   ) => void;
@@ -109,7 +109,7 @@ export function LowStockSlide({
       </header>
 
       {/* Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-5 pr-2 pb-3">
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain py-5 pr-2 pb-3">
         {watchlist.length === 0 ? (
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center border border-[#E2DDD5] bg-[#F3F0EA] p-10 text-center">
             <CheckCircle2 className="h-8 w-8 text-[#1C1917] stroke-[1.5] mb-3" />

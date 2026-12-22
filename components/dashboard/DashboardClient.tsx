@@ -20,6 +20,7 @@ import {
   fetchCurrentUser,
   logoutUser,
   createInventoryProduct,
+  updateInventoryProduct,
   updateInventoryStock,
   adjustInventoryStock,
   deleteInventoryProduct,
@@ -770,6 +771,29 @@ export default function TalkStockApp() {
     }
   };
 
+  // Edit Product in Products view (persists name/category/unit/stock/price to PostgreSQL)
+  const handleEditProduct = async (
+    productId: string,
+    updates: Omit<ProductItem, 'id'>
+  ) => {
+    try {
+      const updated = await updateInventoryProduct(productId, {
+        ...updates,
+        rawTranscript: `Edited product details for "${updates.name}".`,
+      });
+      snapshotVersionRef.current += 1;
+      setProducts((prev) => prev.map((item) => (item.id === productId ? updated : item)));
+      pushActivity(`Edited ${updated.name}`, `${updated.currentStock} ${updated.unit}`, 'info');
+      showToast(`Updated "${updated.name}".`, 'success');
+    } catch (error: unknown) {
+      if (error instanceof UnauthorizedError) {
+        handleAuthRedirect();
+        return;
+      }
+      throw error;
+    }
+  };
+
   // Delete Product in Products view (soft-deletes to preserve audit logs)
   const handleDeleteProduct = async (productId: string) => {
     const target = products.find((p) => p.id === productId);
@@ -952,6 +976,7 @@ export default function TalkStockApp() {
           onRefresh={handleRefresh}
           onAdjustStock={handleAdjustStock}
           onAddProduct={handleAddProduct}
+          onEditProduct={handleEditProduct}
           onDeleteProduct={handleDeleteProduct}
           onOpenInvoice={() => setIsInvoiceOpen(true)}
         />

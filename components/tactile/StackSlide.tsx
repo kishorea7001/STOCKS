@@ -65,7 +65,7 @@ export function StackSlide({
         zIndex: (index + 1) * 10,
       }}
       className={`relative w-full [perspective:1100px] sm:[perspective:1600px] ${
-        isLast ? 'h-dvh' : 'h-[124dvh] sm:h-[128vh]'
+        isLast ? 'h-dvh' : 'h-[130dvh] sm:h-[134vh]'
       }`}
     >
       <div
@@ -77,44 +77,38 @@ export function StackSlide({
             y: outY,
             rotateX: combinedRotateX,
             transformOrigin: '50% 0%',
-            transformStyle: 'preserve-3d',
           }}
           className="relative h-full w-full pointer-events-auto will-change-transform"
         >
           {/* Visible stacked cardstock backing sheets (0px blur, solid matte paper depth) */}
           <div
             aria-hidden="true"
-            style={{ transform: 'translate3d(8px, -8px, -22px)' }}
-            className="sm:hidden absolute inset-0 bg-[#DFD9CE] border border-[#D4CEC2] pointer-events-none"
+            className="sm:hidden absolute inset-0 translate-x-[8px] -translate-y-[8px] bg-[#DFD9CE] border border-[#D4CEC2] pointer-events-none"
           />
           <div
             aria-hidden="true"
-            style={{ transform: 'translate3d(4px, -4px, -11px)' }}
-            className="sm:hidden absolute inset-0 bg-[#EAE5DC] border border-[#DDD7CD] pointer-events-none"
+            className="sm:hidden absolute inset-0 translate-x-[4px] -translate-y-[4px] bg-[#EAE5DC] border border-[#DDD7CD] pointer-events-none"
           />
           <div
             aria-hidden="true"
-            style={{ transform: 'translate3d(10px, -10px, -24px)' }}
-            className="hidden sm:block absolute inset-0 bg-[#DFD9CE] border border-[#D4CEC2] pointer-events-none"
+            className="hidden sm:block absolute inset-0 translate-x-[10px] -translate-y-[10px] bg-[#DFD9CE] border border-[#D4CEC2] pointer-events-none"
           />
           <div
             aria-hidden="true"
-            style={{ transform: 'translate3d(5px, -5px, -12px)' }}
-            className="hidden sm:block absolute inset-0 bg-[#EAE5DC] border border-[#DDD7CD] pointer-events-none"
+            className="hidden sm:block absolute inset-0 translate-x-[5px] -translate-y-[5px] bg-[#EAE5DC] border border-[#DDD7CD] pointer-events-none"
           />
 
           {/* Filing tab sticking up on top edge so every slide reads as a physical folder */}
           <div
             aria-hidden="true"
-            style={{ transform: 'translateZ(2px)' }}
-            className="absolute -top-[22px] left-4 sm:left-6 px-3 sm:px-3.5 h-[22px] bg-[#FAF8F5] border border-b-0 border-[#E2DDD5] flex items-center gap-2 font-mono tabular-nums text-[10px] tracking-[0.12em] uppercase text-[#78716C]"
+            className="absolute -top-[22px] left-4 sm:left-6 z-20 px-3 sm:px-3.5 h-[22px] bg-[#FAF8F5] border border-b-0 border-[#E2DDD5] flex items-center gap-2 font-mono tabular-nums text-[10px] tracking-[0.12em] uppercase text-[#78716C] pointer-events-none"
           >
             <span className="h-1.5 w-1.5 bg-[#1C1917]" />
             <span>Folio 0{index + 1}</span>
           </div>
 
           {/* Primary matte paper slide face */}
-          <div className="relative h-full w-full flex flex-col bg-[#FAF8F5] border border-[#D8D2C8] overflow-hidden">
+          <div className="relative z-10 h-full w-full flex flex-col bg-[#FAF8F5] border border-[#D8D2C8] overflow-hidden">
             {children}
 
             {/* Flat matte dimming scrim as next slide glides over */}

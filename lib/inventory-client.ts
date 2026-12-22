@@ -72,6 +72,27 @@ export async function createInventoryProduct(
   return parseJson<ProductItem>(res);
 }
 
+export interface UpdateProductPayload {
+  name?: string;
+  category?: string;
+  unit?: string;
+  currentStock?: number;
+  pricePerUnit?: number;
+  rawTranscript?: string;
+}
+
+export async function updateInventoryProduct(
+  productId: string,
+  updates: UpdateProductPayload
+): Promise<ProductItem> {
+  const res = await fetch(`/api/inventory/${encodeURIComponent(productId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updates),
+  });
+  return parseJson<ProductItem>(res);
+}
+
 export async function updateInventoryStock(
   productId: string,
   currentStock: number,

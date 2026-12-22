@@ -12,6 +12,7 @@ import {
   X,
   Boxes,
   Trash2,
+  Pencil,
   Check,
   FileText,
 } from 'lucide-react';
@@ -46,6 +47,10 @@ export interface ProductsViewProps {
   onRefresh?: () => void;
   onAdjustStock?: (productId: string, delta: number) => Promise<void> | void;
   onAddProduct?: (product: Omit<ProductItem, 'id'>) => Promise<void> | void;
+  onEditProduct?: (
+    productId: string,
+    updates: Omit<ProductItem, 'id'>
+  ) => Promise<void> | void;
   onDeleteProduct?: (productId: string) => Promise<void> | void;
   onOpenInvoice?: () => void;
   className?: string;
@@ -57,6 +62,7 @@ export function ProductsView({
   onRefresh,
   onAdjustStock,
   onAddProduct,
+  onEditProduct,
   onDeleteProduct,
   onOpenInvoice,
   className = '',
@@ -78,6 +84,15 @@ export function ProductsView({
   const [newProductStock, setNewProductStock] = useState('20');
   const [newProductUnit, setNewProductUnit] = useState('kg');
   const [newProductPrice, setNewProductPrice] = useState('50');
+
+  const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editCategory, setEditCategory] = useState('Grains & Staples');
+  const [editUnit, setEditUnit] = useState('kg');
+  const [editStock, setEditStock] = useState('0');
+  const [editPrice, setEditPrice] = useState('0');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -153,13 +168,63 @@ export function ProductsView({
     }
   };
 
+  const openEditModal = (item: ProductItem) => {
+    setEditingProduct(item);
+    setEditName(item.name);
+    setEditCategory(item.category);
+    setEditUnit(item.unit);
+    setEditStock(String(item.currentStock));
+    setEditPrice(String(item.pricePerUnit));
+    setEditError(null);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingProduct || !onEditProduct) return;
+
+    const trimmedName = editName.trim();
+    if (!trimmedName) {
+      setEditError('Please enter a product name.');
+      return;
+    }
+
+    const stockNum = Number.parseFloat(editStock);
+    const priceNum = Number.parseFloat(editPrice);
+    if (Number.isNaN(stockNum) || stockNum < 0) {
+      setEditError('Quantity must be 0 or greater.');
+      return;
+    }
+    if (Number.isNaN(priceNum) || priceNum < 0) {
+      setEditError('Price per unit must be 0 or greater.');
+      return;
+    }
+
+    setEditError(null);
+    setIsSavingEdit(true);
+    try {
+      await onEditProduct(editingProduct.id, {
+        name: trimmedName,
+        category: editCategory,
+        currentStock: stockNum,
+        unit: editUnit,
+        pricePerUnit: priceNum,
+      });
+      setEditingProduct(null);
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Failed to update product.';
+      setEditError(msg);
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
   return (
     <div className={`space-y-6 md:space-y-7 ${className}`}>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#E2DDD5]">
         <div>
           <p className="font-mono tabular-nums text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-[#78716C]">
-            SKU Catalog · PostgreSQL
+            Inventory Catalog · PostgreSQL
           </p>
           <h2 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-4xl sm:text-5xl text-[#1C1917] leading-[1.02] tracking-[-0.02em] mt-1">
             Products
@@ -424,11 +489,22 @@ export function ProductsView({
                             >
                               +
                             </button>
+                            {onEditProduct && (
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(item)}
+                                className="h-8 w-8 border border-[#D8D2C8] bg-[#FAF8F5] text-[#1C1917] hover:border-[#1C1917] flex items-center justify-center cursor-pointer"
+                                aria-label={`Edit ${item.name}`}
+                                title={`Edit ${item.name}`}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                             {onDeleteProduct && (
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(item.id)}
-                                className="h-8 w-8 border border-[#D8D2C8] bg-[#FAF8F5] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] flex items-center justify-center cursor-pointer ml-1"
+                                className="h-8 w-8 border border-[#D8D2C8] bg-[#FAF8F5] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] flex items-center justify-center cursor-pointer"
                                 aria-label={`Delete ${item.name}`}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -552,11 +628,22 @@ export function ProductsView({
                                 >
                                   +
                                 </button>
+                                {onEditProduct && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModal(item)}
+                                    className="h-8 w-8 border border-[#D8D2C8] bg-[#FAF8F5] text-[#1C1917] hover:border-[#1C1917] flex items-center justify-center cursor-pointer transition-colors"
+                                    title={`Edit ${item.name}`}
+                                    aria-label={`Edit ${item.name}`}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
                                 {onDeleteProduct && (
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteId(item.id)}
-                                    className="h-8 w-8 border border-[#D8D2C8] bg-[#FAF8F5] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] flex items-center justify-center cursor-pointer transition-colors ml-1"
+                                    className="h-8 w-8 border border-[#D8D2C8] bg-[#FAF8F5] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] flex items-center justify-center cursor-pointer transition-colors"
                                     title={`Delete ${item.name}`}
                                     aria-label={`Delete ${item.name}`}
                                   >
@@ -722,6 +809,156 @@ export function ProductsView({
                   className="px-4 py-2 text-xs md:text-sm font-medium border border-[#C84B31] bg-[#C84B31] text-[#FAF8F5] hover:opacity-90 disabled:opacity-50 cursor-pointer transition-opacity"
                 >
                   {isSubmitting ? 'Saving…' : 'Save Product'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Product Modal — Matte Parchment Card */}
+      {editingProduct && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+          <div
+            style={{ backgroundColor: 'rgba(28, 25, 23, 0.28)' }}
+            className="fixed inset-0"
+            onClick={() => !isSavingEdit && setEditingProduct(null)}
+          />
+          <div
+            style={{ boxShadow: '6px 6px 0px #DFD9CE' }}
+            className="relative w-full max-w-md bg-[#EFECE6] border border-[#1C1917] p-6 z-10"
+          >
+            <div className="flex items-center justify-between mb-5 pb-3 border-b border-[#D8D2C8]">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#78716C]">
+                  Edit Catalog Card
+                </p>
+                <h3 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-2xl text-[#1C1917] leading-none mt-0.5">
+                  Edit Product
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingEdit}
+                onClick={() => setEditingProduct(null)}
+                aria-label="Close edit modal"
+                className="h-8 w-8 rounded-full bg-[#FAF8F5] border border-[#D8D2C8] text-[#78716C] hover:text-[#1C1917] hover:border-[#1C1917] flex items-center justify-center cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="space-y-4">
+              {editError && (
+                <div className="border border-[#C84B31] bg-[#FAF8F5] px-3 py-2 text-xs text-[#C84B31]">
+                  {editError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[10px] uppercase tracking-[0.08em] text-[#78716C] mb-1">
+                  Product Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-sm text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] uppercase tracking-[0.08em] text-[#78716C] mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value)}
+                    className="w-full px-2.5 py-2 border border-[#D8D2C8] text-xs text-[#1C1917] focus:outline-none focus:border-[#1C1917] bg-[#FAF8F5]"
+                  >
+                    <option value="Grains & Staples">Grains &amp; Staples</option>
+                    <option value="Dairy">Dairy</option>
+                    <option value="Beverages">Beverages</option>
+                    <option value="Snacks & Bakery">Snacks &amp; Bakery</option>
+                    <option value="Oils & Ghee">Oils &amp; Ghee</option>
+                    <option value="Pulses">Pulses</option>
+                    <option value="Personal Care">Personal Care</option>
+                    <option value="Household">Household</option>
+                    <option value="Spices & Condiments">Spices &amp; Condiments</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] uppercase tracking-[0.08em] text-[#78716C] mb-1">
+                    Unit
+                  </label>
+                  <select
+                    value={editUnit}
+                    onChange={(e) => setEditUnit(e.target.value)}
+                    className="w-full px-2.5 py-2 border border-[#D8D2C8] text-xs text-[#1C1917] focus:outline-none focus:border-[#1C1917] bg-[#FAF8F5]"
+                  >
+                    <option value="kg">kg</option>
+                    <option value="g">g</option>
+                    <option value="packets">packets</option>
+                    <option value="liters">liters</option>
+                    <option value="ml">ml</option>
+                    <option value="jars">jars</option>
+                    <option value="bottles">bottles</option>
+                    <option value="boxes">boxes</option>
+                    <option value="pieces">pieces</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] uppercase tracking-[0.08em] text-[#78716C] mb-1">
+                    Quantity
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={editStock}
+                    onChange={(e) => setEditStock(e.target.value)}
+                    className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-sm font-mono tabular-nums text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] uppercase tracking-[0.08em] text-[#78716C] mb-1">
+                    Price per Unit (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={editPrice}
+                    onChange={(e) => setEditPrice(e.target.value)}
+                    className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-sm font-mono tabular-nums text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-[#D8D2C8] flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  disabled={isSavingEdit}
+                  onClick={() => setEditingProduct(null)}
+                >
+                  Cancel
+                </Button>
+                <button
+                  type="submit"
+                  disabled={isSavingEdit}
+                  className="px-4 py-2 text-xs md:text-sm font-medium border border-[#C84B31] bg-[#C84B31] text-[#FAF8F5] hover:opacity-90 disabled:opacity-50 cursor-pointer transition-opacity"
+                >
+                  {isSavingEdit ? 'Saving…' : 'Save Changes'}
                 </button>
               </div>
             </form>

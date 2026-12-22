@@ -176,7 +176,7 @@ export function ActivityLogSlide({
                     </p>
                     <p className="text-[11px] text-[#78716C]">{entry.note}</p>
                     <div className="pt-1.5 border-t border-[#E2DDD5] flex items-center justify-between gap-2 font-mono tabular-nums text-[10px] text-[#78716C]">
-                      <span>{entry.sku}</span>
+                      <span>{entry.type}</span>
                       <span>{formatEditorialDate(entry.timestamp)}</span>
                     </div>
                   </li>
@@ -189,7 +189,6 @@ export function ActivityLogSlide({
               <thead className="sticky top-0 bg-[#FAF8F5]">
                 <tr className="border-b border-[#1C1917] text-[10px] font-mono uppercase tracking-[0.08em] text-[#78716C]">
                   <th className="py-2.5 pr-4 font-normal">Timestamp</th>
-                  <th className="py-2.5 pr-4 font-normal">SKU</th>
                   <th className="py-2.5 pr-4 font-normal">Item</th>
                   <th className="py-2.5 pr-4 font-normal">Action</th>
                   <th className="py-2.5 pr-4 font-normal text-right">Change</th>
@@ -212,9 +211,6 @@ export function ActivityLogSlide({
                     >
                       <td className="py-3 pr-4 font-mono tabular-nums text-[11px] text-[#78716C] whitespace-nowrap">
                         {formatEditorialDate(entry.timestamp)}
-                      </td>
-                      <td className="py-3 pr-4 font-mono tabular-nums text-[11px] text-[#1C1917] whitespace-nowrap">
-                        {entry.sku}
                       </td>
                       <td className="py-3 pr-4 font-medium text-[#1C1917] whitespace-nowrap">
                         {entry.itemName}
