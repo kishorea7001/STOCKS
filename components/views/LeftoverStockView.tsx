@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Gift, ArrowRight } from 'lucide-react';
+import { Gift, ArrowRight, FileText } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { ProductItem } from './ProductsView';
@@ -9,12 +9,14 @@ import { ProductItem } from './ProductsView';
 export interface LeftoverStockViewProps {
   products: ProductItem[];
   onGoToProducts?: () => void;
+  onOpenInvoice?: () => void;
   className?: string;
 }
 
 export function LeftoverStockView({
   products = [],
   onGoToProducts,
+  onOpenInvoice,
   className = '',
 }: LeftoverStockViewProps) {
   const safeProducts = Array.isArray(products) ? products : [];
@@ -66,15 +68,29 @@ export function LeftoverStockView({
         subtitle="End-of-day remaining quantities ready for morning reconciliation"
         icon={<Gift className="h-4 w-4 stroke-[1.75]" />}
         action={
-          onGoToProducts && (
-            <button
-              type="button"
-              onClick={onGoToProducts}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#1C1917] hover:opacity-70 cursor-pointer transition-opacity"
-            >
-              <span>Manage Products</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+          (onGoToProducts || onOpenInvoice) && (
+            <div className="flex flex-wrap items-center gap-3">
+              {onOpenInvoice && (
+                <button
+                  type="button"
+                  onClick={onOpenInvoice}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-[#D8D2C8] bg-[#FAF8F5] hover:border-[#1C1917] text-xs font-medium text-[#1C1917] cursor-pointer transition-colors"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>Invoice / Waybill</span>
+                </button>
+              )}
+              {onGoToProducts && (
+                <button
+                  type="button"
+                  onClick={onGoToProducts}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#1C1917] hover:opacity-70 cursor-pointer transition-opacity"
+                >
+                  <span>Manage Products</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           )
         }
       >

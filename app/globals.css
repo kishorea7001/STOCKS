@@ -182,6 +182,37 @@ body {
   );
 }
 
+/* Print layout for Tax Invoice & Transport Waybill */
+.invoice-print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #1c1917 !important;
+  }
+
+  body > *:not(.invoice-print-sheet) {
+    display: none !important;
+  }
+
+  .invoice-print-sheet {
+    display: block !important;
+    background: #ffffff !important;
+    color: #1c1917 !important;
+  }
+}
+
 .pixel-corners {
   clip-path: polygon(
     8px 0%, calc(100% - 8px) 0%,

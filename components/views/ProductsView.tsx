@@ -13,6 +13,7 @@ import {
   Boxes,
   Trash2,
   Check,
+  FileText,
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
@@ -46,6 +47,7 @@ export interface ProductsViewProps {
   onAdjustStock?: (productId: string, delta: number) => Promise<void> | void;
   onAddProduct?: (product: Omit<ProductItem, 'id'>) => Promise<void> | void;
   onDeleteProduct?: (productId: string) => Promise<void> | void;
+  onOpenInvoice?: () => void;
   className?: string;
 }
 
@@ -56,6 +58,7 @@ export function ProductsView({
   onAdjustStock,
   onAddProduct,
   onDeleteProduct,
+  onOpenInvoice,
   className = '',
 }: ProductsViewProps) {
   const safeProducts = useMemo(() => {
@@ -166,18 +169,29 @@ export function ProductsView({
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          size="lg"
-          onClick={() => {
-            setFormError(null);
-            setIsAddModalOpen(true);
-          }}
-          icon={<Plus className="h-4 w-4" />}
-          className="self-start sm:self-end"
-        >
-          Add Product
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-end">
+          {onOpenInvoice && (
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={onOpenInvoice}
+              icon={<FileText className="h-4 w-4" />}
+            >
+              Invoice / Waybill
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={() => {
+              setFormError(null);
+              setIsAddModalOpen(true);
+            }}
+            icon={<Plus className="h-4 w-4" />}
+          >
+            Add Product
+          </Button>
+        </div>
       </div>
 
       {/* Overview Metric Cards Row */}

@@ -1,14 +1,17 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ProductsView, ProductItem } from '@/components/views/ProductsView';
+import { InvoiceWaybillModal } from '@/components/invoice/InvoiceWaybillModal';
+import { InvoiceDocumentType, InvoiceLineItem } from '@/lib/invoice-waybill';
 import {
   fetchInventory,
   fetchCurrentUser,
   logoutUser,
   createInventoryProduct,
   adjustInventoryStock,
+  confirmInventoryBatch,
   deleteInventoryProduct,
   UnauthorizedError,
 } from '@/lib/inventory-client';
@@ -22,6 +25,7 @@ export default function ProductsPage() {
   const [dbError, setDbError] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'alert' } | null>(null);
+  const [isInvoiceOpen, setIsInvoiceOpen] = useState(false);
 
   // Shared monotonic snapshot guard prevents stale GET responses from overwriting newer edits
   const snapshotVersionRef = useRef(0);
@@ -155,6 +159,54 @@ export default function ProductsPage() {
     }
   };
 
+  const handleDeductForInvoice = async (
+    lines: InvoiceLineItem[],
+    docNumber: string,
+    docType: InvoiceDocumentType
+  ) => {
+    const changes = lines
+      .filter((line) => Boolean(line.productId) && line.qty > 0)
+      .map((line) => ({
+        productId: line.productId as string,
+        action: 'SALE' as const,
+        quantity: line.qty,
+      }));
+    if (changes.length === 0) return;
+
+    try {
+      const updated = await confirmInventoryBatch(
+        `Issued ${docType === 'WAYBILL' ? 'Waybill' : 'Invoice'} ${docNumber}`,
+        changes
+      );
+      snapshotVersionRef.current += 1;
+      setProducts(updated);
+      showToast(
+        `${docType === 'WAYBILL' ? 'Waybill' : 'Invoice'} ${docNumber} issued & stock updated.`,
+        'success'
+      );
+    } catch (error: unknown) {
+      if (error instanceof UnauthorizedError) {
+        handleAuthRedirect();
+        return;
+      }
+      throw error;
+    }
+  };
+
+  const invoiceCatalog = useMemo(
+    () =>
+      products.map((p) => ({
+        id: p.id,
+        sku: p.id.slice(0, 8).toUpperCase(),
+        name: p.name,
+        category: p.category,
+        unit: p.unit,
+        availableStock: p.currentStock,
+        unitPrice: p.pricePerUnit,
+      })),
+    [products]
+  );
+
   const handleSignOut = async () => {
     await logoutUser();
     router.replace('/login');
@@ -218,6 +270,14 @@ export default function ProductsPage() {
         onAdjustStock={handleAdjustStock}
         onAddProduct={handleAddProduct}
         onDeleteProduct={handleDeleteProduct}
+        onOpenInvoice={() => setIsInvoiceOpen(true)}
+      />
+
+      <InvoiceWaybillModal
+        isOpen={isInvoiceOpen}
+        onClose={() => setIsInvoiceOpen(false)}
+        catalog={invoiceCatalog}
+        onDeductStock={handleDeductForInvoice}
       />
     </AppLayout>
   );

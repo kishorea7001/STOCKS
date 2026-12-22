@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -12,6 +12,8 @@ import { AlertsView } from '@/components/views/AlertsView';
 import { SettingsView } from '@/components/views/SettingsView';
 import { AboutView } from '@/components/views/AboutView';
 import { VoiceCommandModal } from '@/components/voice/VoiceCommandModal';
+import { InvoiceWaybillModal } from '@/components/invoice/InvoiceWaybillModal';
+import { InvoiceDocumentType, InvoiceLineItem } from '@/lib/invoice-waybill';
 import { AnimatedListItem } from '@/components/reactbits/AnimatedList';
 import {
   fetchInventory,
@@ -172,6 +174,7 @@ export default function TalkStockApp() {
   const [loadingRefresh, setLoadingRefresh] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
+  const [isInvoiceOpen, setIsInvoiceOpen] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [speechFeedback, setSpeechFeedback] = useState<string | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
@@ -200,6 +203,58 @@ export default function TalkStockApp() {
   const handleAuthRedirect = useCallback(() => {
     router.replace('/login?next=/dashboard');
   }, [router]);
+
+  const handleDeductForInvoice = useCallback(
+    async (lines: InvoiceLineItem[], docNumber: string, docType: InvoiceDocumentType) => {
+      const changes = lines
+        .filter((line) => Boolean(line.productId) && line.qty > 0)
+        .map((line) => ({
+          productId: line.productId as string,
+          action: 'SALE' as const,
+          quantity: line.qty,
+        }));
+      if (changes.length === 0) return;
+
+      try {
+        const updated = await confirmInventoryBatch(
+          `Issued ${docType === 'WAYBILL' ? 'Waybill' : 'Invoice'} ${docNumber}`,
+          changes
+        );
+        snapshotVersionRef.current += 1;
+        setProducts(updated);
+        pushActivity(
+          `${docType === 'WAYBILL' ? 'Waybill' : 'Invoice'} ${docNumber}`,
+          `${changes.length} item(s)`,
+          'info'
+        );
+        showToast(
+          `${docType === 'WAYBILL' ? 'Waybill' : 'Invoice'} ${docNumber} issued & stock updated.`,
+          'success'
+        );
+      } catch (error: unknown) {
+        if (error instanceof UnauthorizedError) {
+          handleAuthRedirect();
+          return;
+        }
+        throw error;
+      }
+    },
+    [pushActivity, showToast, handleAuthRedirect]
+  );
+
+  const invoiceCatalog = useMemo(
+    () =>
+      products.map((p) => ({
+        id: p.id,
+        sku: p.id.slice(0, 8).toUpperCase(),
+        name: p.name,
+        category: p.category,
+        unit: p.unit,
+        availableStock: p.currentStock,
+        unitPrice: p.pricePerUnit,
+      })),
+    [products]
+  );
 
   const handleSignOut = useCallback(async () => {
     await logoutUser();
@@ -898,6 +953,7 @@ export default function TalkStockApp() {
           onAdjustStock={handleAdjustStock}
           onAddProduct={handleAddProduct}
           onDeleteProduct={handleDeleteProduct}
+          onOpenInvoice={() => setIsInvoiceOpen(true)}
         />
       )}
 
@@ -905,6 +961,7 @@ export default function TalkStockApp() {
         <LeftoverStockView
           products={products}
           onGoToProducts={() => setActiveTab('products')}
+          onOpenInvoice={() => setIsInvoiceOpen(true)}
         />
       )}
 
@@ -919,6 +976,13 @@ export default function TalkStockApp() {
       {activeTab === 'settings' && <SettingsView />}
 
       {activeTab === 'about' && <AboutView />}
+
+      <InvoiceWaybillModal
+        isOpen={isInvoiceOpen}
+        onClose={() => setIsInvoiceOpen(false)}
+        catalog={invoiceCatalog}
+        onDeductStock={handleDeductForInvoice}
+      />
     </AppLayout>
   );
 }

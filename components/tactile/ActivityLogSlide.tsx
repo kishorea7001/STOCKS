@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Download, RotateCcw, ArrowUp } from 'lucide-react';
+import { Download, RotateCcw, ArrowUp, FileText } from 'lucide-react';
 import {
   ActivityEntry,
   ActivityType,
@@ -14,6 +14,7 @@ export interface ActivityLogSlideProps {
   entries: ActivityEntry[];
   onResetSample: () => void;
   onJumpTop: () => void;
+  onOpenInvoice?: () => void;
 }
 
 const FILTER_OPTIONS: Array<'ALL' | ActivityType> = [
@@ -29,6 +30,7 @@ export function ActivityLogSlide({
   entries,
   onResetSample,
   onJumpTop,
+  onOpenInvoice,
 }: ActivityLogSlideProps) {
   const [filter, setFilter] = useState<'ALL' | ActivityType>('ALL');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -55,6 +57,17 @@ export function ActivityLogSlide({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {onOpenInvoice && (
+            <button
+              type="button"
+              onClick={onOpenInvoice}
+              className="px-3.5 py-2 border border-[#1C1917] bg-[#1C1917] text-[#FAF8F5] hover:bg-[#322d2a] text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>Invoice / Waybill</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => exportActivityLogCsv(entries)}

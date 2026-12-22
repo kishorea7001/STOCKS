@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MotionConfig } from 'framer-motion';
 import {
@@ -20,6 +20,8 @@ import { AllInventorySlide } from './AllInventorySlide';
 import { LowStockSlide } from './LowStockSlide';
 import { ActivityLogSlide } from './ActivityLogSlide';
 import { ItemDetailPanel } from './ItemDetailPanel';
+import { InvoiceWaybillModal } from '@/components/invoice/InvoiceWaybillModal';
+import { InvoiceDocumentType, InvoiceLineItem } from '@/lib/invoice-waybill';
 
 const SLIDE_IDS = ['slide-all', 'slide-low-stock', 'slide-activity'] as const;
 const MOCK_AUTH_KEY = 'tactile-mock-auth-v1';
@@ -38,6 +40,7 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
   const [hydrated, setHydrated] = useState(false);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [isInvoiceOpen, setIsInvoiceOpen] = useState(false);
 
   // Hydrate from localStorage strictly on client to avoid SSR mismatch
   useEffect(() => {
@@ -289,6 +292,89 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
     router.refresh();
   }, [router]);
 
+  const handleDeductForInvoice = useCallback(
+    (lines: InvoiceLineItem[], docNumber: string, docType: InvoiceDocumentType) => {
+      const now = new Date().toISOString();
+      const qtyByItemId = new Map<string, number>();
+
+      for (const line of lines) {
+        if (!line.productId || !Number.isFinite(line.qty) || line.qty <= 0) continue;
+        qtyByItemId.set(
+          line.productId,
+          Number(((qtyByItemId.get(line.productId) ?? 0) + line.qty).toFixed(3))
+        );
+      }
+
+      if (qtyByItemId.size === 0) return;
+
+      const newEntries: ActivityEntry[] = [];
+      for (const item of items) {
+        const requestedQty = qtyByItemId.get(item.id);
+        if (!requestedQty) continue;
+        const nextCount = Math.max(0, Number((item.stockCount - requestedQty).toFixed(3)));
+        const appliedDelta = Number((nextCount - item.stockCount).toFixed(3));
+        if (appliedDelta === 0) continue;
+        newEntries.push({
+          id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          itemId: item.id,
+          itemName: item.name,
+          sku: item.sku,
+          type: 'ADJUST',
+          delta: appliedDelta,
+          previousCount: item.stockCount,
+          nextCount,
+          note: `Issued ${docType === 'WAYBILL' ? 'Waybill' : 'Invoice'} ${docNumber}.`,
+          timestamp: now,
+        });
+      }
+
+      setItems((prev) =>
+        prev.map((item) => {
+          const requestedQty = qtyByItemId.get(item.id);
+          if (!requestedQty) return item;
+          return {
+            ...item,
+            stockCount: Math.max(0, Number((item.stockCount - requestedQty).toFixed(3))),
+            lastUpdated: now,
+          };
+        })
+      );
+
+      if (newEntries.length > 0) {
+        setActivityLog((prev) => [...newEntries, ...prev].slice(0, 200));
+      }
+    },
+    [items]
+  );
+
+  const invoiceCatalog = useMemo(
+    () =>
+      items.map((item) => ({
+        id: item.id,
+        sku: item.sku,
+        name: item.name,
+        category: item.category,
+        unit: 'units',
+        availableStock: item.stockCount,
+        unitPrice: item.unitPrice,
+      })),
+    [items]
+  );
+
+  const recentDispatches = useMemo(
+    () =>
+      activityLog
+        .filter((e) => typeof e.delta === 'number' && e.delta < 0)
+        .map((e) => ({
+          productId: e.itemId,
+          sku: e.sku,
+          name: e.itemName,
+          qty: Math.abs(e.delta ?? 0),
+          timestamp: e.timestamp,
+        })),
+    [activityLog]
+  );
+
   const lowStockCount = items.filter((item) => item.stockCount <= item.reorderThreshold).length;
   const selectedItem = selectedItemId
     ? items.find((item) => item.id === selectedItemId) ?? null
@@ -364,6 +450,7 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
               entries={activityLog}
               onResetSample={handleResetSample}
               onJumpTop={() => jumpToSlide(0)}
+              onOpenInvoice={() => setIsInvoiceOpen(true)}
             />
           </StackSlide>
         </main>
@@ -373,6 +460,14 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
           history={selectedItemHistory}
           onClose={() => setSelectedItemId(null)}
           onQuickRestock={handleAdjust}
+        />
+
+        <InvoiceWaybillModal
+          isOpen={isInvoiceOpen}
+          onClose={() => setIsInvoiceOpen(false)}
+          catalog={invoiceCatalog}
+          recentDispatches={recentDispatches}
+          onDeductStock={handleDeductForInvoice}
         />
       </div>
     </MotionConfig>
