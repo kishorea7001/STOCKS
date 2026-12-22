@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AnimatePresence,
   MotionConfig,
   motion,
   useMotionValue,
@@ -12,6 +13,36 @@ import { Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
 import { TactileStackApp } from '@/components/tactile/TactileStackApp';
 
 const REMEMBER_EMAIL_KEY = 'talkstock-remember-email-v1';
+const MOCK_AUTH_KEY = 'tactile-mock-auth-v1';
+
+interface MockAuthState {
+  mode: 'demo' | 'transitioning';
+  userLabel: string;
+  signedInAt: string;
+}
+
+const STACK_EASE = [0.22, 1, 0.36, 1] as const;
+
+function readStoredMockAuth(): MockAuthState | null {
+  try {
+    const raw = window.localStorage.getItem(MOCK_AUTH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<MockAuthState>;
+    if (parsed && parsed.mode === 'demo' && typeof parsed.userLabel === 'string') {
+      return {
+        mode: 'demo',
+        userLabel: parsed.userLabel,
+        signedInAt:
+          typeof parsed.signedInAt === 'string'
+            ? parsed.signedInAt
+            : new Date().toISOString(),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 function getSafeNextPath(rawNext: string | null): string {
   if (!rawNext || /[\x00-\x1f\\]/.test(rawNext) || !rawNext.startsWith('/')) {
@@ -32,7 +63,7 @@ export default function LoginPage() {
   const cardStageRef = useRef<HTMLDivElement>(null);
 
   const [isFlipped, setIsFlipped] = useState(false);
-  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [unlockedSession, setUnlockedSession] = useState<MockAuthState | null>(null);
   const [canHoverTilt, setCanHoverTilt] = useState(false);
 
   // Sign In state
@@ -72,12 +103,16 @@ export default function LoginPage() {
 
     try {
       const savedEmail = window.localStorage.getItem(REMEMBER_EMAIL_KEY);
-      if (savedEmail) {
-        queueMicrotask(() => {
+      const savedDemo = readStoredMockAuth();
+      queueMicrotask(() => {
+        if (savedEmail) {
           setLoginEmail(savedEmail);
           setRememberDevice(true);
-        });
-      }
+        }
+        if (savedDemo) {
+          setUnlockedSession(savedDemo);
+        }
+      });
     } catch {
       // Ignore storage access errors
     }
@@ -116,13 +151,51 @@ export default function LoginPage() {
     setIsFlipped(false);
   };
 
-  const redirectAfterAuth = () => {
+  const redirectAfterAuth = (userLabel: string) => {
     const nextParam =
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search).get('next')
         : null;
     const safeNext = getSafeNextPath(nextParam);
-    window.location.assign(safeNext);
+
+    // Play the 3D unlock glide immediately before navigating to the authenticated route
+    setUnlockedSession({
+      mode: 'transitioning',
+      userLabel,
+      signedInAt: new Date().toISOString(),
+    });
+    window.setTimeout(() => {
+      window.location.assign(safeNext);
+    }, 560);
+  };
+
+  const handleEnterDemo = () => {
+    const demoState: MockAuthState = {
+      mode: 'demo',
+      userLabel: 'Demo Shopkeeper',
+      signedInAt: new Date().toISOString(),
+    };
+    try {
+      window.localStorage.setItem(MOCK_AUTH_KEY, JSON.stringify(demoState));
+    } catch {
+      // ignore storage errors
+    }
+    setLoginError(null);
+    setRegError(null);
+    pointerX.set(0);
+    pointerY.set(0);
+    setUnlockedSession(demoState);
+  };
+
+  const handleDemoSignOut = () => {
+    try {
+      window.localStorage.removeItem(MOCK_AUTH_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setIsFlipped(false);
+    setLoginPassword('');
+    setUnlockedSession(null);
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -167,7 +240,7 @@ export default function LoginPage() {
         // Ignore storage errors
       }
 
-      redirectAfterAuth();
+      redirectAfterAuth(trimmedEmail);
     } catch {
       setLoginError('ERR // Unable to reach server. Please retry.');
     } finally {
@@ -218,7 +291,7 @@ export default function LoginPage() {
         return;
       }
 
-      redirectAfterAuth();
+      redirectAfterAuth(trimmedShop);
     } catch {
       setRegError('ERR // Unable to reach server. Please retry.');
     } finally {
@@ -226,38 +299,29 @@ export default function LoginPage() {
     }
   };
 
-  // Safe local-only Demo Shopkeeper sandbox (zero auth bypass, zero DB access)
-  if (isDemoMode) {
-    return (
-      <div className="relative h-dvh w-full overflow-hidden">
-        <div className="fixed top-[10px] right-4 sm:right-[100px] z-[55] flex items-center gap-2 bg-[#FAF8F5] border border-[#D8D2C8] px-2.5 h-[22px]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#1C1917]" aria-hidden="true" />
-          <span className="font-mono tabular-nums text-[10px] uppercase tracking-[0.08em] text-[#78716C]">
-            Demo Shopkeeper
-          </span>
-          <button
-            type="button"
-            onClick={() => setIsDemoMode(false)}
-            className="ml-1 pl-2 border-l border-[#E2DDD5] font-mono text-[10px] uppercase tracking-[0.06em] text-[#1C1917] hover:opacity-70 cursor-pointer"
-          >
-            Exit
-          </button>
-        </div>
-        <TactileStackApp />
-      </div>
-    );
-  }
+  const isUnlocked = unlockedSession !== null;
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="tactile-scope min-h-dvh w-full bg-[#F3F0EA] text-[#1C1917] flex items-center justify-center px-4 py-10 font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif] overflow-y-auto">
-        <div
-          ref={cardStageRef}
-          onPointerMove={handlePointerMove}
-          onPointerLeave={handlePointerLeave}
-          style={{ perspective: '1200px' }}
-          className="w-full max-w-[420px]"
-        >
+      <div className="tactile-scope relative h-dvh w-full bg-[#F3F0EA] text-[#1C1917] font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif] overflow-hidden">
+        <AnimatePresence initial={false}>
+          {!isUnlocked ? (
+            <motion.div
+              key="login-stage"
+              initial={{ opacity: 0, scale: 0.94, y: -24 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: -24 }}
+              transition={{ duration: 0.45, ease: STACK_EASE }}
+              style={{ transformOrigin: '50% 45%' }}
+              className="absolute inset-0 z-20 flex items-center justify-center px-4 py-10 overflow-y-auto will-change-transform"
+            >
+              <div
+                ref={cardStageRef}
+                onPointerMove={handlePointerMove}
+                onPointerLeave={handlePointerLeave}
+                style={{ perspective: '1200px' }}
+                className="w-full max-w-[420px]"
+              >
           {/* Outer damped 3D mouse-tilt wrapper (desktop only, max ±3deg) */}
           <motion.div
             style={{
@@ -410,7 +474,7 @@ export default function LoginPage() {
                   <div className="text-center">
                     <button
                       type="button"
-                      onClick={() => setIsDemoMode(true)}
+                      onClick={handleEnterDemo}
                       className="text-xs text-[#78716C] hover:text-[#1C1917] underline underline-offset-4 decoration-[#E2DDD5] hover:decoration-[#1C1917] cursor-pointer transition-colors"
                     >
                       Continue as Demo Shopkeeper
@@ -611,7 +675,28 @@ export default function LoginPage() {
               </section>
             </motion.div>
           </motion.div>
-        </div>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="inventory-stage"
+              initial={{ opacity: 0, y: 72, scale: 0.96, rotateX: -6 }}
+              animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+              exit={{ opacity: 0, y: 64, scale: 0.97, rotateX: -4 }}
+              transition={{ duration: 0.55, ease: STACK_EASE }}
+              style={{
+                transformPerspective: 1600,
+                transformOrigin: '50% 0%',
+              }}
+              className="absolute inset-0 z-30 will-change-transform"
+            >
+              <TactileStackApp
+                onSignOut={handleDemoSignOut}
+                userLabel={unlockedSession.userLabel}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </MotionConfig>
   );

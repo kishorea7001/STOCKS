@@ -12,6 +12,7 @@ import {
   saveTactileItems,
   saveTactileLog,
 } from '@/lib/tactile-store';
+import { logoutUser } from '@/lib/inventory-client';
 import { StackSlide } from './StackSlide';
 import { SlideIndicator } from './SlideIndicator';
 import { AllInventorySlide } from './AllInventorySlide';
@@ -20,8 +21,14 @@ import { ActivityLogSlide } from './ActivityLogSlide';
 import { ItemDetailPanel } from './ItemDetailPanel';
 
 const SLIDE_IDS = ['slide-all', 'slide-low-stock', 'slide-activity'] as const;
+const MOCK_AUTH_KEY = 'tactile-mock-auth-v1';
 
-export function TactileStackApp() {
+export interface TactileStackAppProps {
+  onSignOut?: () => void;
+  userLabel?: string;
+}
+
+export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps = {}) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const [items, setItems] = useState<TactileInventoryItem[]>(INITIAL_TACTILE_ITEMS);
@@ -265,6 +272,20 @@ export function TactileStackApp() {
     ]);
   }, []);
 
+  const handleDefaultSignOut = useCallback(async () => {
+    try {
+      window.localStorage.removeItem(MOCK_AUTH_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    try {
+      await logoutUser();
+    } catch {
+      // ignore logout network errors
+    }
+    window.location.assign('/login');
+  }, []);
+
   const lowStockCount = items.filter((item) => item.stockCount <= item.reorderThreshold).length;
   const selectedItem = selectedItemId
     ? items.find((item) => item.id === selectedItemId) ?? null
@@ -309,6 +330,8 @@ export function TactileStackApp() {
               onCreate={handleCreate}
               onDelete={handleDelete}
               onJumpNext={() => jumpToSlide(1)}
+              onSignOut={onSignOut ?? handleDefaultSignOut}
+              userLabel={userLabel}
             />
           </StackSlide>
 

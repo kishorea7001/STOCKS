@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Search, Plus, X, ArrowDown, LayoutGrid, Layers } from 'lucide-react';
+import { Search, Plus, X, ArrowDown, LayoutGrid, Layers, LogOut } from 'lucide-react';
 import {
   TactileInventoryItem,
   TACTILE_CATEGORIES,
@@ -27,6 +27,8 @@ export interface AllInventorySlideProps {
   ) => void;
   onDelete: (itemId: string) => void;
   onJumpNext: () => void;
+  onSignOut?: () => void;
+  userLabel?: string;
 }
 
 export function AllInventorySlide({
@@ -37,6 +39,8 @@ export function AllInventorySlide({
   onCreate,
   onDelete,
   onJumpNext,
+  onSignOut,
+  userLabel,
 }: AllInventorySlideProps) {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -135,16 +139,29 @@ export function AllInventorySlide({
     <div className="h-full flex flex-col p-4 sm:p-7 md:p-8 overflow-hidden">
       {/* Slide Header */}
       <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4 pb-3 sm:pb-5 border-b border-[#E2DDD5] shrink-0">
-        <div>
-          <p className="font-mono tabular-nums text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-[#78716C]">
-            Slide 01 / Ledger Catalog
-          </p>
-          <h1 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-[34px] sm:text-5xl text-[#1C1917] leading-[1.02] tracking-[-0.02em] mt-0.5 sm:mt-1">
-            All Inventory
-          </h1>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="font-mono tabular-nums text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-[#78716C]">
+              Slide 01 / Ledger Catalog{userLabel ? ` · ${userLabel}` : ''}
+            </p>
+            <h1 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-[34px] sm:text-5xl text-[#1C1917] leading-[1.02] tracking-[-0.02em] mt-0.5 sm:mt-1">
+              All Inventory
+            </h1>
+          </div>
+
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="lg:hidden px-2.5 py-1.5 border border-[#D8D2C8] bg-[#FAF8F5] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+            >
+              <LogOut className="h-3.5 w-3.5 stroke-[1.75]" />
+              <span>Sign Out</span>
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-3 sm:gap-6">
+        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-3 sm:gap-5">
           <div className="flex items-center gap-4 sm:gap-6 border-l-0 sm:border-l border-[#E2DDD5] pl-0 sm:pl-5">
             <div>
               <p className="text-[10px] uppercase tracking-[0.08em] text-[#78716C]">SKUs</p>
@@ -176,17 +193,30 @@ export function AllInventorySlide({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setAddError(null);
-              setIsAdding((prev) => !prev);
-            }}
-            className="px-3 sm:px-4 py-1.5 sm:py-2 border border-[#1C1917] bg-[#1C1917] text-[#FAF8F5] hover:bg-[#322d2a] text-xs font-medium tracking-[0.03em] flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
-          >
-            {isAdding ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-            <span>{isAdding ? 'Close Form' : 'New Card'}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setAddError(null);
+                setIsAdding((prev) => !prev);
+              }}
+              className="px-3 sm:px-4 py-1.5 sm:py-2 border border-[#1C1917] bg-[#1C1917] text-[#FAF8F5] hover:bg-[#322d2a] text-xs font-medium tracking-[0.03em] flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+            >
+              {isAdding ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+              <span>{isAdding ? 'Close Form' : 'New Card'}</span>
+            </button>
+
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="hidden lg:inline-flex px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] text-xs font-medium items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+              >
+                <LogOut className="h-3.5 w-3.5 stroke-[1.75]" />
+                <span>Sign Out</span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
