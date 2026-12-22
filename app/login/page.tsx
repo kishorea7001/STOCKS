@@ -1,56 +1,150 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Lock, Mail, User, KeyRound, ShieldCheck, AlertCircle, ArrowRight } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  MotionConfig,
+  motion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+} from 'framer-motion';
+import { Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
+import { TactileStackApp } from '@/components/tactile/TactileStackApp';
+
+const REMEMBER_EMAIL_KEY = 'talkstock-remember-email-v1';
 
 function getSafeNextPath(rawNext: string | null): string {
   if (!rawNext || /[\x00-\x1f\\]/.test(rawNext) || !rawNext.startsWith('/')) {
-    return '/dashboard';
+    return '/tactile';
   }
   try {
     const parsed = new URL(rawNext, window.location.origin);
     if (parsed.origin !== window.location.origin) {
-      return '/dashboard';
+      return '/tactile';
     }
     return `${parsed.pathname}${parsed.search}`;
   } catch {
-    return '/dashboard';
+    return '/tactile';
   }
 }
 
 export default function LoginPage() {
-  const router = useRouter();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const cardStageRef = useRef<HTMLDivElement>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [canHoverTilt, setCanHoverTilt] = useState(false);
+
+  // Sign In state
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginSubmitting, setLoginSubmitting] = useState(false);
+
+  // Create Account (Back Face) state
+  const [shopName, setShopName] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [regError, setRegError] = useState<string | null>(null);
+  const [regSubmitting, setRegSubmitting] = useState(false);
+
+  // Subtle, damped 3D mouse-tilt (max ±3deg, desktop hover-pointer only)
+  const pointerX = useMotionValue(0);
+  const pointerY = useMotionValue(0);
+  const tiltRotateX = useSpring(useTransform(pointerY, [-0.5, 0.5], [3, -3]), {
+    stiffness: 220,
+    damping: 26,
+  });
+  const tiltRotateY = useSpring(useTransform(pointerX, [-0.5, 0.5], [-3, 3]), {
+    stiffness: 220,
+    damping: 26,
+  });
+
+  useEffect(() => {
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const sync = () => setCanHoverTilt(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
 
     try {
-      const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
-      const body =
-        mode === 'login'
-          ? { email, password }
-          : {
-              name,
-              email,
-              password,
-              ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
-            };
+      const savedEmail = window.localStorage.getItem(REMEMBER_EMAIL_KEY);
+      if (savedEmail) {
+        queueMicrotask(() => {
+          setLoginEmail(savedEmail);
+          setRememberDevice(true);
+        });
+      }
+    } catch {
+      // Ignore storage access errors
+    }
 
-      const res = await fetch(endpoint, {
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!canHoverTilt || e.pointerType === 'touch') return;
+    const rect = cardStageRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const normX = (e.clientX - rect.left) / rect.width - 0.5;
+    const normY = (e.clientY - rect.top) / rect.height - 0.5;
+    pointerX.set(Math.max(-0.5, Math.min(0.5, normX)));
+    pointerY.set(Math.max(-0.5, Math.min(0.5, normY)));
+  };
+
+  const handlePointerLeave = () => {
+    pointerX.set(0);
+    pointerY.set(0);
+  };
+
+  const flipToRegister = () => {
+    setLoginError(null);
+    setRegError(null);
+    pointerX.set(0);
+    pointerY.set(0);
+    setIsFlipped(true);
+  };
+
+  const flipToLogin = () => {
+    setRegError(null);
+    setLoginError(null);
+    pointerX.set(0);
+    pointerY.set(0);
+    setIsFlipped(false);
+  };
+
+  const redirectAfterAuth = () => {
+    const nextParam =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('next')
+        : null;
+    const safeNext = getSafeNextPath(nextParam);
+    window.location.assign(safeNext);
+  };
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+
+    const trimmedEmail = loginEmail.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setLoginError('ERR // Enter a valid email address.');
+      return;
+    }
+    if (!loginPassword) {
+      setLoginError('ERR // Enter your password to continue.');
+      return;
+    }
+
+    setLoginSubmitting(true);
+    try {
+      const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ email: trimmedEmail, password: loginPassword }),
       });
 
       const payload = (await res.json().catch(() => null)) as {
@@ -59,230 +153,466 @@ export default function LoginPage() {
       } | null;
 
       if (!res.ok || !payload?.success) {
-        setError(payload?.error || 'Authentication failed. Please check your details.');
+        setLoginError(`ERR // ${payload?.error || 'Invalid email or password.'}`);
         return;
       }
 
-      const nextParam =
-        typeof window !== 'undefined'
-          ? new URLSearchParams(window.location.search).get('next')
-          : null;
-      const safeNext = getSafeNextPath(nextParam);
+      try {
+        if (rememberDevice) {
+          window.localStorage.setItem(REMEMBER_EMAIL_KEY, trimmedEmail);
+        } else {
+          window.localStorage.removeItem(REMEMBER_EMAIL_KEY);
+        }
+      } catch {
+        // Ignore storage errors
+      }
 
-      router.push(safeNext);
-      router.refresh();
+      redirectAfterAuth();
     } catch {
-      setError('Unable to reach server. Please try again.');
+      setLoginError('ERR // Unable to reach server. Please retry.');
     } finally {
-      setSubmitting(false);
+      setLoginSubmitting(false);
     }
   };
 
-  return (
-    <div className="tactile-scope min-h-dvh w-full bg-[#F3F0EA] text-[#1C1917] flex flex-col items-center justify-center px-4 py-10 font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif] overflow-y-auto">
-      <div className="relative w-full max-w-md pt-6">
-        {/* Top filing tab matching the tactile folio aesthetic */}
-        <div
-          aria-hidden="true"
-          className="absolute top-[2px] left-5 px-3 h-[22px] bg-[#FAF8F5] border border-b-0 border-[#D8D2C8] flex items-center gap-2 font-mono tabular-nums text-[10px] tracking-[0.12em] uppercase text-[#78716C] z-10"
-        >
-          <span className="h-1.5 w-1.5 bg-[#1C1917]" />
-          <span>Access Gate</span>
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRegError(null);
+
+    const trimmedShop = shopName.trim();
+    const trimmedEmail = regEmail.trim();
+
+    if (trimmedShop.length < 2) {
+      setRegError('ERR // Shop name must be at least 2 characters.');
+      return;
+    }
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setRegError('ERR // Enter a valid email address.');
+      return;
+    }
+    if (regPassword.length < 10 || !/[a-zA-Z]/.test(regPassword) || !/\d/.test(regPassword)) {
+      setRegError('ERR // Password needs 10+ chars with a letter & number.');
+      return;
+    }
+
+    setRegSubmitting(true);
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedShop,
+          email: trimmedEmail,
+          password: regPassword,
+          ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
+        }),
+      });
+
+      const payload = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !payload?.success) {
+        setRegError(`ERR // ${payload?.error || 'Could not create account.'}`);
+        return;
+      }
+
+      redirectAfterAuth();
+    } catch {
+      setRegError('ERR // Unable to reach server. Please retry.');
+    } finally {
+      setRegSubmitting(false);
+    }
+  };
+
+  // Safe local-only Demo Shopkeeper sandbox (zero auth bypass, zero DB access)
+  if (isDemoMode) {
+    return (
+      <div className="relative h-dvh w-full overflow-hidden">
+        <div className="fixed top-[10px] right-4 sm:right-[100px] z-[55] flex items-center gap-2 bg-[#FAF8F5] border border-[#D8D2C8] px-2.5 h-[22px]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#1C1917]" aria-hidden="true" />
+          <span className="font-mono tabular-nums text-[10px] uppercase tracking-[0.08em] text-[#78716C]">
+            Demo Shopkeeper
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsDemoMode(false)}
+            className="ml-1 pl-2 border-l border-[#E2DDD5] font-mono text-[10px] uppercase tracking-[0.06em] text-[#1C1917] hover:opacity-70 cursor-pointer"
+          >
+            Exit
+          </button>
         </div>
+        <TactileStackApp />
+      </div>
+    );
+  }
 
-        {/* Stacked matte cardstock backing sheet */}
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="tactile-scope min-h-dvh w-full bg-[#F3F0EA] text-[#1C1917] flex items-center justify-center px-4 py-10 font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif] overflow-y-auto">
         <div
-          aria-hidden="true"
-          className="absolute top-6 inset-x-0 bottom-0 translate-x-[6px] translate-y-[6px] bg-[#DFD9CE] border border-[#D4CEC2] pointer-events-none"
-        />
-
-        {/* Primary matte index card */}
-        <div className="relative bg-[#FAF8F5] border border-[#D8D2C8] p-6 sm:p-8 space-y-6">
-          <header className="flex flex-col items-start text-left border-b border-[#E2DDD5] pb-5">
-            <Link
-              href="/"
-              className="group inline-flex flex-col items-start focus:outline-none"
+          ref={cardStageRef}
+          onPointerMove={handlePointerMove}
+          onPointerLeave={handlePointerLeave}
+          style={{ perspective: '1200px' }}
+          className="w-full max-w-[420px]"
+        >
+          {/* Outer damped 3D mouse-tilt wrapper (desktop only, max ±3deg) */}
+          <motion.div
+            style={{
+              rotateX: canHoverTilt ? tiltRotateX : 0,
+              rotateY: canHoverTilt ? tiltRotateY : 0,
+              transformStyle: 'preserve-3d',
+            }}
+            className="relative w-full will-change-transform"
+          >
+            {/* Inner 180° Y-axis spring flip container */}
+            <motion.div
+              initial={false}
+              animate={{ rotateY: isFlipped ? 180 : 0 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+              style={{ transformStyle: 'preserve-3d' }}
+              className="relative w-full min-h-[600px]"
             >
-              <span className="font-mono tabular-nums text-[10px] uppercase tracking-[0.14em] text-[#78716C]">
-                Editorial Inventory Ledger
-              </span>
-              <h1 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-4xl sm:text-[42px] text-[#1C1917] leading-[1.02] tracking-[-0.02em] mt-1 group-hover:opacity-75 transition-opacity">
-                TalkStock
-              </h1>
-            </Link>
-            <p className="text-xs text-[#78716C] mt-2 inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#1C1917] shrink-0" />
-              <span>Invite-only protected workspace</span>
-            </p>
-          </header>
-
-          {/* Mode Toggle */}
-          <div className="grid grid-cols-2 border border-[#E2DDD5] bg-[#EFECE6] p-1 gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError(null);
-              }}
-              className={`py-2 text-xs font-medium transition-colors cursor-pointer ${
-                mode === 'login'
-                  ? 'bg-[#1C1917] text-[#FAF8F5]'
-                  : 'text-[#78716C] hover:text-[#1C1917]'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError(null);
-              }}
-              className={`py-2 text-xs font-medium transition-colors cursor-pointer ${
-                mode === 'register'
-                  ? 'bg-[#1C1917] text-[#FAF8F5]'
-                  : 'text-[#78716C] hover:text-[#1C1917]'
-              }`}
-            >
-              Create Account
-            </button>
-          </div>
-
-          {error && (
-            <div className="flex items-start gap-2 border border-[#C84B31] bg-[#FAF8F5] px-3 py-2.5 text-xs text-[#C84B31]">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'register' && (
-              <div>
-                <label
-                  htmlFor="login-name"
-                  className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#78716C] mb-1.5"
-                >
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#78716C]" />
-                  <input
-                    id="login-name"
-                    name="name"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={80}
-                    autoComplete="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Store Owner"
-                    className="w-full pl-9 pr-3 py-2.5 bg-[#F3F0EA] border border-[#E2DDD5] text-sm text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#1C1917]"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor="login-email"
-                className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#78716C] mb-1.5"
+              {/* FRONT FACE — Sign In (#FAF8F5 Alabaster Paper) */}
+              <section
+                aria-label="Sign in"
+                style={{
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  boxShadow: '0 4px 12px rgba(28, 25, 23, 0.06)',
+                }}
+                className={`relative w-full min-h-[600px] flex flex-col justify-between bg-[#FAF8F5] border border-[#E2DDD5] rounded-[16px] p-7 sm:p-8 ${
+                  isFlipped ? 'pointer-events-none' : ''
+                }`}
               >
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#78716C]" />
-                <input
-                  id="login-email"
-                  name="email"
-                  type="email"
-                  required
-                  maxLength={160}
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full pl-9 pr-3 py-2.5 bg-[#F3F0EA] border border-[#E2DDD5] text-sm text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#1C1917]"
-                />
-              </div>
-            </div>
+                <div className="space-y-6">
+                  {/* Top-left minimal monospace label + subtle status dot */}
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-[#1C1917] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono tabular-nums text-[10px] uppercase tracking-[0.14em] text-[#78716C]">
+                      LEDGER // ACCESS
+                    </span>
+                  </div>
 
-            <div>
-              <label
-                htmlFor="login-password"
-                className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#78716C] mb-1.5"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#78716C]" />
-                <input
-                  id="login-password"
-                  name="password"
-                  type="password"
-                  required
-                  minLength={mode === 'register' ? 10 : 1}
-                  maxLength={128}
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'register' ? 'Min 10 chars, letter + number' : '••••••••••'}
-                  className="w-full pl-9 pr-3 py-2.5 bg-[#F3F0EA] border border-[#E2DDD5] text-sm font-mono text-[#1C1917] placeholder:text-[#78716C] placeholder:font-sans focus:outline-none focus:border-[#1C1917]"
-                />
-              </div>
-            </div>
+                  {/* Heading & subtitle */}
+                  <div>
+                    <h1 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-[34px] sm:text-[38px] leading-[1.06] tracking-[-0.02em] text-[#1C1917]">
+                      Sign in to your stockroom
+                    </h1>
+                    <p className="text-xs sm:text-[13px] text-[#78716C] mt-2 leading-relaxed">
+                      Enter your credentials to access your inventory slides and live counts.
+                    </p>
+                  </div>
 
-            {mode === 'register' && (
-              <div>
-                <label
-                  htmlFor="login-invite"
-                  className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#78716C] mb-1.5"
-                >
-                  Invite Code{' '}
-                  <span className="normal-case tracking-normal text-[#78716C]">
-                    (required for new accounts)
-                  </span>
-                </label>
-                <div className="relative">
-                  <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#78716C]" />
-                  <input
-                    id="login-invite"
-                    name="inviteCode"
-                    type="text"
-                    maxLength={128}
-                    autoComplete="off"
-                    value={inviteCode}
-                    onChange={(e) => setInviteCode(e.target.value)}
-                    placeholder="Enter your invite code"
-                    className="w-full pl-9 pr-3 py-2.5 bg-[#F3F0EA] border border-[#E2DDD5] text-sm font-mono text-[#1C1917] placeholder:text-[#78716C] placeholder:font-sans focus:outline-none focus:border-[#1C1917]"
-                  />
+                  {/* Sign In Form */}
+                  <form onSubmit={handleLoginSubmit} noValidate className="space-y-4">
+                    <div>
+                      <label
+                        htmlFor="signin-email"
+                        className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C] mb-1.5"
+                      >
+                        Email
+                      </label>
+                      <input
+                        id="signin-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        maxLength={160}
+                        value={loginEmail}
+                        onChange={(e) => {
+                          setLoginEmail(e.target.value);
+                          if (loginError) setLoginError(null);
+                        }}
+                        placeholder="shopkeeper@example.com"
+                        className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#E2DDD5] rounded-[8px] text-sm text-[#1C1917] placeholder:text-[#78716C]/70 focus:outline-none focus:ring-1 focus:ring-[#1C1917] focus:border-[#1C1917] transition-shadow"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="signin-password"
+                        className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C] mb-1.5"
+                      >
+                        Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="signin-password"
+                          name="password"
+                          type={showLoginPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          required
+                          maxLength={128}
+                          value={loginPassword}
+                          onChange={(e) => {
+                            setLoginPassword(e.target.value);
+                            if (loginError) setLoginError(null);
+                          }}
+                          placeholder="••••••••••"
+                          className="w-full pl-3.5 pr-10 py-2.5 bg-[#FAF8F5] border border-[#E2DDD5] rounded-[8px] text-sm font-mono text-[#1C1917] placeholder:text-[#78716C]/70 focus:outline-none focus:ring-1 focus:ring-[#1C1917] focus:border-[#1C1917] transition-shadow"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowLoginPassword((prev) => !prev)}
+                          aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center text-[#78716C] hover:text-[#1C1917] cursor-pointer transition-colors"
+                        >
+                          {showLoginPassword ? (
+                            <EyeOff className="h-4 w-4 stroke-[1.75]" />
+                          ) : (
+                            <Eye className="h-4 w-4 stroke-[1.75]" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-0.5">
+                      <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          id="remember-device"
+                          name="rememberDevice"
+                          type="checkbox"
+                          checked={rememberDevice}
+                          onChange={(e) => setRememberDevice(e.target.checked)}
+                          className="h-3.5 w-3.5 accent-[#1C1917] border border-[#E2DDD5] rounded-[3px] cursor-pointer"
+                        />
+                        <span className="text-xs text-[#78716C]">Remember this device</span>
+                      </label>
+                    </div>
+
+                    {loginError && (
+                      <p
+                        role="alert"
+                        className="font-mono text-[11px] leading-snug text-[#C84B31]"
+                      >
+                        {loginError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={loginSubmitting}
+                      className="w-full py-2.5 px-4 rounded-[8px] bg-[#1C1917] text-[#FAF8F5] hover:bg-[#322d2a] active:scale-[0.98] disabled:opacity-50 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
+                    >
+                      <span>{loginSubmitting ? 'Unlocking…' : 'Unlock Inventory'}</span>
+                      <ArrowRight className="h-4 w-4 stroke-[1.75]" />
+                    </button>
+                  </form>
+
+                  {/* Subtle secondary demo preview trigger */}
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      onClick={() => setIsDemoMode(true)}
+                      className="text-xs text-[#78716C] hover:text-[#1C1917] underline underline-offset-4 decoration-[#E2DDD5] hover:decoration-[#1C1917] cursor-pointer transition-colors"
+                    >
+                      Continue as Demo Shopkeeper
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-2.5 bg-[#1C1917] text-[#FAF8F5] border border-[#1C1917] hover:bg-[#322d2a] font-medium text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <span>
-                {submitting
-                  ? 'Authenticating…'
-                  : mode === 'login'
-                  ? 'Sign In to Workspace'
-                  : 'Create Secure Account'}
-              </span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </form>
+                {/* Card Footer: Flip to Sign Up */}
+                <div className="pt-5 mt-6 border-t border-[#E2DDD5] flex items-center justify-center">
+                  <button
+                    type="button"
+                    onClick={flipToRegister}
+                    className="text-xs font-medium text-[#1C1917] hover:opacity-70 cursor-pointer transition-opacity inline-flex items-center gap-1.5"
+                  >
+                    <span>Need an account? Register</span>
+                    <ArrowRight className="h-3.5 w-3.5 stroke-[1.75]" />
+                  </button>
+                </div>
+              </section>
 
-          <footer className="pt-4 border-t border-[#E2DDD5] text-[11px] text-[#78716C] text-center leading-relaxed">
-            24-hour <span className="font-mono text-[#1C1917]">HttpOnly</span>,{' '}
-            <span className="font-mono text-[#1C1917]">SameSite=Lax</span> sessions with
-            parameterized <span className="font-mono text-[#1C1917]">scrypt</span> hashing.
-          </footer>
+              {/* BACK FACE — Create Account (#EFECE6 Warm Parchment) */}
+              <section
+                aria-label="Create account"
+                style={{
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  transform: 'rotateY(180deg)',
+                  boxShadow: '0 4px 12px rgba(28, 25, 23, 0.06)',
+                }}
+                className={`absolute inset-0 w-full min-h-[600px] flex flex-col justify-between bg-[#EFECE6] border border-[#E2DDD5] rounded-[16px] p-7 sm:p-8 overflow-y-auto ${
+                  isFlipped ? '' : 'pointer-events-none'
+                }`}
+              >
+                <div className="space-y-5">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-[#1C1917] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono tabular-nums text-[10px] uppercase tracking-[0.14em] text-[#78716C]">
+                      LEDGER // REGISTER
+                    </span>
+                  </div>
+
+                  <div>
+                    <h2 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-[34px] sm:text-[36px] leading-[1.06] tracking-[-0.02em] text-[#1C1917]">
+                      Create your account
+                    </h2>
+                    <p className="text-xs text-[#78716C] mt-1.5">
+                      Set up your shopkeeper ledger profile.
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleRegisterSubmit} noValidate className="space-y-3.5">
+                    <div>
+                      <label
+                        htmlFor="reg-shop"
+                        className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C] mb-1"
+                      >
+                        Shop Name
+                      </label>
+                      <input
+                        id="reg-shop"
+                        name="shopName"
+                        type="text"
+                        autoComplete="organization"
+                        required
+                        minLength={2}
+                        maxLength={80}
+                        value={shopName}
+                        onChange={(e) => {
+                          setShopName(e.target.value);
+                          if (regError) setRegError(null);
+                        }}
+                        placeholder="Deccan Provision Store"
+                        className="w-full px-3.5 py-2 bg-[#FAF8F5] border border-[#E2DDD5] rounded-[8px] text-sm text-[#1C1917] placeholder:text-[#78716C]/70 focus:outline-none focus:ring-1 focus:ring-[#1C1917] focus:border-[#1C1917]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="reg-email"
+                        className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C] mb-1"
+                      >
+                        Email
+                      </label>
+                      <input
+                        id="reg-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        maxLength={160}
+                        value={regEmail}
+                        onChange={(e) => {
+                          setRegEmail(e.target.value);
+                          if (regError) setRegError(null);
+                        }}
+                        placeholder="owner@example.com"
+                        className="w-full px-3.5 py-2 bg-[#FAF8F5] border border-[#E2DDD5] rounded-[8px] text-sm text-[#1C1917] placeholder:text-[#78716C]/70 focus:outline-none focus:ring-1 focus:ring-[#1C1917] focus:border-[#1C1917]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="reg-password"
+                        className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C] mb-1"
+                      >
+                        Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="reg-password"
+                          name="password"
+                          type={showRegPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          required
+                          minLength={10}
+                          maxLength={128}
+                          value={regPassword}
+                          onChange={(e) => {
+                            setRegPassword(e.target.value);
+                            if (regError) setRegError(null);
+                          }}
+                          placeholder="Min 10 chars, letter + number"
+                          className="w-full pl-3.5 pr-10 py-2 bg-[#FAF8F5] border border-[#E2DDD5] rounded-[8px] text-sm font-mono text-[#1C1917] placeholder:text-[#78716C]/70 placeholder:font-sans focus:outline-none focus:ring-1 focus:ring-[#1C1917] focus:border-[#1C1917]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegPassword((prev) => !prev)}
+                          aria-label={showRegPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center text-[#78716C] hover:text-[#1C1917] cursor-pointer transition-colors"
+                        >
+                          {showRegPassword ? (
+                            <EyeOff className="h-4 w-4 stroke-[1.75]" />
+                          ) : (
+                            <Eye className="h-4 w-4 stroke-[1.75]" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="reg-invite"
+                        className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C] mb-1"
+                      >
+                        Invite Code{' '}
+                        <span className="normal-case tracking-normal">(required on live)</span>
+                      </label>
+                      <input
+                        id="reg-invite"
+                        name="inviteCode"
+                        type="text"
+                        autoComplete="off"
+                        maxLength={128}
+                        value={inviteCode}
+                        onChange={(e) => {
+                          setInviteCode(e.target.value);
+                          if (regError) setRegError(null);
+                        }}
+                        placeholder="Enter invite code"
+                        className="w-full px-3.5 py-2 bg-[#FAF8F5] border border-[#E2DDD5] rounded-[8px] text-sm font-mono text-[#1C1917] placeholder:text-[#78716C]/70 placeholder:font-sans focus:outline-none focus:ring-1 focus:ring-[#1C1917] focus:border-[#1C1917]"
+                      />
+                    </div>
+
+                    {regError && (
+                      <p
+                        role="alert"
+                        className="font-mono text-[11px] leading-snug text-[#C84B31]"
+                      >
+                        {regError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={regSubmitting}
+                      className="w-full py-2.5 px-4 rounded-[8px] bg-[#1C1917] text-[#FAF8F5] hover:bg-[#322d2a] active:scale-[0.98] disabled:opacity-50 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
+                    >
+                      <span>{regSubmitting ? 'Creating…' : 'Create Account'}</span>
+                      <ArrowRight className="h-4 w-4 stroke-[1.75]" />
+                    </button>
+                  </form>
+                </div>
+
+                {/* Back Face Footer: Flip back to Sign In */}
+                <div className="pt-4 mt-5 border-t border-[#E2DDD5] flex items-center justify-center">
+                  <button
+                    type="button"
+                    onClick={flipToLogin}
+                    className="text-xs font-medium text-[#1C1917] hover:opacity-70 cursor-pointer transition-opacity inline-flex items-center gap-1.5"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5 stroke-[1.75]" />
+                    <span>Back to Sign In</span>
+                  </button>
+                </div>
+              </section>
+            </motion.div>
+          </motion.div>
         </div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }

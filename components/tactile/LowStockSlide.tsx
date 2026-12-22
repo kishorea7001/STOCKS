@@ -109,7 +109,7 @@ export function LowStockSlide({
       </header>
 
       {/* Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto py-5 pr-1">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-5 pr-2 pb-3">
         {watchlist.length === 0 ? (
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center border border-[#E2DDD5] bg-[#F3F0EA] p-10 text-center">
             <CheckCircle2 className="h-8 w-8 text-[#1C1917] stroke-[1.5] mb-3" />
@@ -122,7 +122,7 @@ export function LowStockSlide({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 pr-2 pb-2">
             {watchlist.map((item) => (
               <InventoryIndexCard
                 key={item.id}

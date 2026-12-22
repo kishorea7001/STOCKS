@@ -65,6 +65,25 @@ export function FanDeckView({
     return () => window.removeEventListener('resize', updateWidth);
   }, []);
 
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || items.length === 0) return;
+
+    const handleNativeWheel = (e: WheelEvent) => {
+      // Only capture intentional horizontal trackpad/wheel gestures; let vertical scroll pass through
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 16) return;
+      const now = Date.now();
+      if (now - lastWheelStepRef.current < 260) return;
+      lastWheelStepRef.current = now;
+      e.preventDefault();
+      const delta = e.deltaX > 0 ? 1 : -1;
+      setActiveIndex((prev) => (prev + delta + items.length) % items.length);
+    };
+
+    stage.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => stage.removeEventListener('wheel', handleNativeWheel);
+  }, [items.length]);
+
   const clampedIndex = Math.min(activeIndex, Math.max(0, items.length - 1));
 
   if (items.length === 0) return null;
@@ -153,16 +172,6 @@ export function FanDeckView({
     }
   };
 
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    // Only capture intentional horizontal trackpad/wheel gestures; let vertical scroll pass through
-    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 16) return;
-    const now = Date.now();
-    if (now - lastWheelStepRef.current < 260) return;
-    lastWheelStepRef.current = now;
-    e.preventDefault();
-    step(e.deltaX > 0 ? 1 : -1);
-  };
-
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (isInteractiveTarget(e.target)) return;
     if (e.key === 'ArrowLeft') {
@@ -191,7 +200,6 @@ export function FanDeckView({
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => finishPointer(e, false)}
         onPointerCancel={(e) => finishPointer(e, true)}
-        onWheel={handleWheel}
         onDragStart={(e) => e.preventDefault()}
         style={{
           perspective: isCompact ? '1050px' : '1450px',
