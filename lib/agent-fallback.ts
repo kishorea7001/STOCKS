@@ -294,6 +294,49 @@ export function runLocalInventoryAgent(
     });
   }
 
+  // 0. Multi-turn completion: user is replying with the unit price for a newly requested item
+  const lastAssistantTurn = [...history].reverse().find((h) => h.role === 'assistant');
+  if (lastAssistantTurn) {
+    const pendingPricePrompt = lastAssistantTurn.content.match(
+      /price per unit(?:\s*\(in\s*₹\))?\s+for\s+"([^"]+)"\s*\((\d+(?:\.\d{1,3})?)\s*units?\)/i
+    );
+    if (
+      pendingPricePrompt &&
+      !/\b(cancel|skip|no|stop|forget|nevermind)\b/i.test(lower)
+    ) {
+      const quotedPriceMatch = message.match(
+        /^\s*(?:it'?s|is|price(?:\s*is)?|rate(?:\s*is)?|at|set(?:\s*(?:price|it))?\s*(?:to)?|₹|rs\.?)?\s*₹?\s*(\d+(?:\.\d{1,2})?)(?:\s*(?:₹|rs\.?|rupees?|inr|per\s*unit|each|\/-))?\s*[.!]*$/i
+      ) ?? message.match(/(?:₹|rs\.?|price|rate|at)\s*(\d+(?:\.\d{1,2})?)/i);
+
+      if (quotedPriceMatch) {
+        const parsedPrice = Number(quotedPriceMatch[1]);
+        const pendingItemName = pendingPricePrompt[1].trim();
+        const pendingQty = Number(pendingPricePrompt[2]) || 1;
+
+        if (Number.isFinite(parsedPrice) && parsedPrice >= 0 && parsedPrice <= 1_000_000) {
+          return buildResult({
+            reply: `${greeting} set price for "${pendingItemName}" (${pendingQty} units) to ${formatInr(parsedPrice)}. Review and click Approve & Update Stock below to add it to ${profile.shopName}.`,
+            detectedIntent: 'STOCK_ACTION',
+            followUpSuggestions: ['List all items & values', 'What items are low in stock?'],
+            proposedActions: [
+              {
+                id: `act-create-priced-${Date.now()}`,
+                type: 'CREATE_ITEM',
+                name: pendingItemName,
+                category: catalog[0]?.category || 'General',
+                stockCount: pendingQty,
+                unitPrice: Number(parsedPrice.toFixed(2)),
+                reorderThreshold: profile.lowStockThresholdDefault,
+                supplier: 'Direct Vendor',
+                unit: 'units',
+              },
+            ],
+          });
+        }
+      }
+    }
+  }
+
   // 1. Conversational greetings / small talk / help
   if (
     /^(?:hi|hello|hey|namaste|namaskaram|hii+|good\s*(?:morning|afternoon|evening)|how\s*are\s*you|who\s*are\s*you|what\s*can\s*you\s*do|help)\b[?!.\s]*$/i.test(
@@ -479,7 +522,7 @@ export function runLocalInventoryAgent(
   );
   if (createMatch) {
     let rest = createMatch[1].trim();
-    let unitPrice = 50;
+    let unitPrice: number | null = null;
     let stockCount = 10;
     let category = catalog[0]?.category || 'Grains';
 
@@ -501,6 +544,15 @@ export function runLocalInventoryAgent(
 
     const cleanName = rest.replace(/[,.;]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (cleanName.length >= 2) {
+      if (unitPrice === null) {
+        return buildResult({
+          reply: `${greeting} what is the price per unit (in ₹) for "${cleanName}" (${stockCount} units)? Reply with the price and I'll set it before adding to ${profile.shopName}.`,
+          detectedIntent: 'QA',
+          followUpSuggestions: ['₹25 per unit', '₹50 per unit', '₹100 per unit'],
+          proposedActions: [],
+        });
+      }
+
       return buildResult({
         reply: `${greeting} I prepared a new inventory card for "${cleanName}" (${stockCount} units at ${formatInr(unitPrice)} each). Approve below to save it to ${profile.shopName}.`,
         detectedIntent: 'STOCK_ACTION',
@@ -700,20 +752,47 @@ export function runLocalInventoryAgent(
     }
 
     if (unmatchedSegments.length > 0) {
-      const requestedQty = extractQuantityFromText(lower) ?? 5;
-      const cleanedTarget = message
+      const explicitPriceMatch = message.match(
+        /(?:price|rate|at|₹|rs\.?)\s*(\d+(?:\.\d{1,2})?)/i
+      );
+      const explicitPrice = explicitPriceMatch ? Number(explicitPriceMatch[1]) : null;
+      const qtyUnitMatch = message.match(
+        /(\d+(?:\.\d{1,3})?)\s*(?:units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?)\b/i
+      );
+      const requestedQty = qtyUnitMatch
+        ? Number(qtyUnitMatch[1])
+        : extractQuantityFromText(lower) ?? 5;
+
+      let cleanedTarget = message;
+      if (explicitPriceMatch) {
+        cleanedTarget = cleanedTarget.replace(explicitPriceMatch[0], ' ');
+      }
+      if (qtyUnitMatch) {
+        cleanedTarget = cleanedTarget.replace(qtyUnitMatch[0], ' ');
+      } else {
+        cleanedTarget = cleanedTarget.replace(/^\s*\D*\d+(?:\.\d{1,3})?\s+/, ' ');
+      }
+      cleanedTarget = cleanedTarget
         .replace(
-          /\b(please|can you|order|ordered|purchase|buy|mangao|mangwa|restock|add|reduce|sell|sold|units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?|of)\b/gi,
+          /\b(please|can you|order|ordered|purchase|buy|mangao|mangwa|restock|add|reduce|sell|sold|units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?|of|each|per\s*unit)\b/gi,
           ' '
         )
-        .replace(/^\s*\d+(?:\.\d{1,3})?\s+/, ' ')
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 80);
 
       if (isExternalOrderPhrase && cleanedTarget.length >= 2) {
+        if (explicitPrice === null) {
+          return buildResult({
+            reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet (and TalkStock cannot place automated external vendor orders directly). To track these ${requestedQty} units in your ledger, what is the price per unit (in ₹) for "${cleanedTarget}" (${requestedQty} units)?`,
+            detectedIntent: 'QA',
+            followUpSuggestions: ['₹25 per unit', '₹50 per unit', '₹100 per unit'],
+            proposedActions: [],
+          });
+        }
+
         return buildResult({
-          reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet, and TalkStock cannot place automated external vendor orders directly. If you want to track those ${requestedQty} units in your ledger, approve the new item card below or place the supplier order manually.`,
+          reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet (TalkStock updates ledger stock rather than placing external vendor orders). Approve below to add ${requestedQty} units at ${formatInr(explicitPrice)} each.`,
           detectedIntent: 'STOCK_ACTION',
           followUpSuggestions: ['List all items & values', 'What items are low in stock?'],
           proposedActions: [
@@ -723,7 +802,7 @@ export function runLocalInventoryAgent(
               name: cleanedTarget,
               category: catalog[0]?.category || 'General',
               stockCount: requestedQty,
-              unitPrice: 0,
+              unitPrice: Number(explicitPrice.toFixed(2)),
               reorderThreshold: profile.lowStockThresholdDefault,
               supplier: 'Direct Vendor',
               unit: 'units',

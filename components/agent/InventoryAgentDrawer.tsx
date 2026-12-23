@@ -534,6 +534,24 @@ export function InventoryAgentDrawer({
     );
   };
 
+  const handleUpdateCreatePrice = (messageId: string, actionId: string, nextPrice: number) => {
+    const safePrice = Number.isFinite(nextPrice) && nextPrice >= 0 ? Number(nextPrice.toFixed(2)) : 0;
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId
+          ? {
+              ...m,
+              proposedActions: m.proposedActions?.map((act) =>
+                act.id === actionId && act.type === 'CREATE_ITEM'
+                  ? { ...act, unitPrice: safePrice }
+                  : act
+              ),
+            }
+          : m
+      )
+    );
+  };
+
   const handleResetChat = async () => {
     if (useServerApi) {
       fetch('/api/agent/chat', { method: 'DELETE' }).catch(() => undefined);
@@ -882,13 +900,34 @@ export function InventoryAgentDrawer({
                                   </div>
                                 )}
                                 {act.type === 'CREATE_ITEM' && (
-                                  <div className="flex items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
                                     <span className="font-medium text-[#1C1917] truncate">
                                       New: {act.name} ({act.category})
                                     </span>
-                                    <span className="font-mono tabular-nums shrink-0 text-[#78716C]">
-                                      {act.stockCount} @ {formatInr(act.unitPrice)}
-                                    </span>
+                                    {msg.actionStatus === 'pending' || msg.actionStatus === 'error' ? (
+                                      <label className="inline-flex items-center gap-1 font-mono tabular-nums shrink-0 text-[#1C1917]">
+                                        <span className="text-[#78716C]">{act.stockCount} × ₹</span>
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          step="0.01"
+                                          aria-label={`Unit price for ${act.name}`}
+                                          value={act.unitPrice}
+                                          onChange={(e) =>
+                                            handleUpdateCreatePrice(
+                                              msg.id,
+                                              act.id,
+                                              parseFloat(e.target.value)
+                                            )
+                                          }
+                                          className="w-16 px-1.5 py-0.5 border border-[#D8D2C8] bg-[#FAF8F5] text-right font-mono tabular-nums text-xs text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                                        />
+                                      </label>
+                                    ) : (
+                                      <span className="font-mono tabular-nums shrink-0 text-[#78716C]">
+                                        {act.stockCount} @ {formatInr(act.unitPrice)}
+                                      </span>
+                                    )}
                                   </div>
                                 )}
                               </li>
