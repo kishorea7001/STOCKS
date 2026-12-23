@@ -249,6 +249,90 @@ export const agentRequestSchema = z
   })
   .strict();
 
+export const COPILOT_LANGUAGES = [
+  'Hinglish',
+  'Telugu',
+  'Hindi',
+  'Tenglish',
+  'English',
+] as const;
+
+export const COPILOT_TONES = ['concise', 'detailed'] as const;
+
+export const storeProfilePatchSchema = z
+  .object({
+    shopName: z.string().trim().min(1, 'Shop name is required.').max(80).optional(),
+    ownerName: z.string().trim().min(1, 'Owner name is required.').max(80).optional(),
+    preferredLanguage: z.enum(COPILOT_LANGUAGES).optional(),
+    lowStockThresholdDefault: z
+      .number()
+      .finite()
+      .min(0, 'Threshold must be 0 or greater.')
+      .max(100_000)
+      .optional(),
+    tonePreference: z.enum(COPILOT_TONES).optional(),
+  })
+  .strict();
+
+export const agentChatRequestSchema = z
+  .object({
+    message: z
+      .string()
+      .trim()
+      .max(MAX_TEXT_COMMAND_CHARS, `Message must be ${MAX_TEXT_COMMAND_CHARS} characters or fewer.`)
+      .optional()
+      .default(''),
+    audioBase64: z.string().optional(),
+    mimeType: z.string().trim().max(80).optional(),
+    history: z
+      .array(
+        z
+          .object({
+            role: z.enum(['user', 'assistant']),
+            content: z.string().trim().min(1).max(1500),
+          })
+          .strict()
+      )
+      .max(14)
+      .optional()
+      .default([]),
+    storeProfile: storeProfilePatchSchema.optional(),
+    catalog: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(100),
+            name: z.string().trim().min(1).max(120),
+            category: z.string().trim().min(1).max(60),
+            stockCount: z.number().finite().min(0).max(1_000_000),
+            reorderThreshold: z.number().finite().min(0).max(1_000_000),
+            unitPrice: z.number().finite().min(0).max(1_000_000),
+            unit: z.string().trim().max(30).optional(),
+            supplier: z.string().trim().max(120).optional(),
+          })
+          .strict()
+      )
+      .max(200)
+      .optional(),
+    recentTransactions: z
+      .array(
+        z
+          .object({
+            productId: z.string().trim().max(100).optional(),
+            productName: z.string().trim().min(1).max(120),
+            actionType: z.string().trim().min(1).max(30),
+            quantityChanged: z.number().finite(),
+            unit: z.string().trim().max(30).optional(),
+            rawTranscript: z.string().trim().max(300).optional(),
+            createdAt: z.string().trim().max(64),
+          })
+          .strict()
+      )
+      .max(40)
+      .optional(),
+  })
+  .strict();
+
 const STRICT_BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
 
 export function isValidBase64(value: string): boolean {

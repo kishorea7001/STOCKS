@@ -29,18 +29,25 @@ enum UserRole {
   ADMIN
 }
 
+enum AgentMessageRole {
+  USER
+  ASSISTANT
+}
+
 model User {
-  id           String           @id @default(uuid())
-  email        String           @unique
-  name         String
-  passwordHash String
-  role         UserRole         @default(OWNER)
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-  sessions     Session[]
-  products     Product[]
-  transactions TransactionLog[]
-  auditLogs    AuditLog[]
+  id            String           @id @default(uuid())
+  email         String           @unique
+  name          String
+  passwordHash  String
+  role          UserRole         @default(OWNER)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  sessions      Session[]
+  products      Product[]
+  transactions  TransactionLog[]
+  auditLogs     AuditLog[]
+  storeProfile  StoreProfile?
+  agentMessages AgentMessage[]
 }
 
 model Session {
@@ -111,4 +118,30 @@ model AuditLog {
   @@index([actorId])
   @@index([action])
   @@index([createdAt])
+}
+
+model StoreProfile {
+  id                       String   @id @default(uuid())
+  ownerId                  String   @unique
+  owner                    User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  shopName                 String   @default("Ramesh Kirana")
+  ownerName                String   @default("Ramesh")
+  preferredLanguage        String   @default("Hinglish")
+  lowStockThresholdDefault Float    @default(10)
+  tonePreference           String   @default("concise")
+  updatedAt                DateTime @updatedAt
+}
+
+model AgentMessage {
+  id                 String           @id @default(cuid())
+  ownerId            String
+  owner              User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  role               AgentMessageRole
+  content            String
+  language           String?
+  detectedIntent     String?
+  proposedActionJson String?
+  createdAt          DateTime         @default(now())
+
+  @@index([ownerId, createdAt])
 }

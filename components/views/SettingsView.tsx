@@ -1,38 +1,122 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Settings, Mic, ShieldCheck } from 'lucide-react';
 import { Card } from '../ui/Card';
+import { DEFAULT_STORE_PROFILE, StoreProfileData } from '@/lib/agent-types';
+
+const COPILOT_LANGUAGES: Array<StoreProfileData['preferredLanguage']> = [
+  'Hinglish',
+  'Telugu',
+  'Hindi',
+  'Tenglish',
+  'English',
+];
 
 export function SettingsView({ className = '' }: { className?: string }) {
-  const [dialect, setDialect] = useState('Hinglish');
+  const [shopName, setShopName] = useState(DEFAULT_STORE_PROFILE.shopName);
+  const [ownerName, setOwnerName] = useState(DEFAULT_STORE_PROFILE.ownerName);
+  const [dialect, setDialect] = useState<StoreProfileData['preferredLanguage']>('Hinglish');
   const [soundEffects, setSoundEffects] = useState(true);
-  const [threshold, setThreshold] = useState(20);
+  const [threshold, setThreshold] = useState(DEFAULT_STORE_PROFILE.lowStockThresholdDefault);
+  const [tonePreference, setTonePreference] =
+    useState<StoreProfileData['tonePreference']>('concise');
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/store-profile', { method: 'GET' })
+      .then(async (res) => (res.ok ? res.json() : null))
+      .then((json: { success?: boolean; data?: StoreProfileData } | null) => {
+        if (!active || !json?.success || !json.data) return;
+        setShopName(json.data.shopName);
+        setOwnerName(json.data.ownerName);
+        setDialect(json.data.preferredLanguage);
+        setThreshold(json.data.lowStockThresholdDefault);
+        setTonePreference(json.data.tonePreference);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await fetch('/api/store-profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          shopName: shopName.trim() || DEFAULT_STORE_PROFILE.shopName,
+          ownerName: ownerName.trim() || DEFAULT_STORE_PROFILE.ownerName,
+          preferredLanguage: dialect,
+          lowStockThresholdDefault: Math.max(0, Number(threshold) || 10),
+          tonePreference,
+        }),
+      });
+    } catch {
+      // Ignore network issues in demo mode
+    } finally {
+      setSaving(false);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    }
   };
 
   return (
     <div className={`space-y-6 ${className}`}>
+      {/* Store Copilot Profile Card */}
+      <Card
+        title="Store Copilot Profile"
+        subtitle="Personalize your shop identity and AI Copilot defaults"
+        icon={<Settings className="h-4 w-4 stroke-[1.75]" />}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="block">
+            <span className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#78716C] mb-1">
+              Shop Name
+            </span>
+            <input
+              type="text"
+              maxLength={80}
+              value={shopName}
+              onChange={(e) => setShopName(e.target.value)}
+              className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#F3F0EA] text-base sm:text-sm text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+            />
+          </label>
+          <label className="block">
+            <span className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#78716C] mb-1">
+              Owner Name
+            </span>
+            <input
+              type="text"
+              maxLength={80}
+              value={ownerName}
+              onChange={(e) => setOwnerName(e.target.value)}
+              className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#F3F0EA] text-base sm:text-sm text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+            />
+          </label>
+        </div>
+      </Card>
+
       {/* Voice & AI Configuration Card */}
       <Card
-        title="Voice & Speech Settings"
-        subtitle="Configure speech dialect, input sensitivity, and audio triggers"
+        title="Voice & Copilot Preferences"
+        subtitle="Configure speech language, tone, and low-stock alert threshold"
         icon={<Mic className="h-4 w-4 stroke-[1.75]" />}
       >
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2DDD5]">
             <div>
-              <p className="text-sm font-medium text-[#1C1917]">Speech Recognition Dialect</p>
+              <p className="text-sm font-medium text-[#1C1917]">Preferred Language</p>
               <p className="text-xs text-[#78716C] mt-0.5">
-                Support natural mix of Hindi and English numbers &amp; words
+                Supports Hindi, Telugu, Hinglish, Tenglish, and English
               </p>
             </div>
-            <div className="flex gap-1.5">
-              {['English', 'Hindi', 'Hinglish'].map((mode) => (
+            <div className="flex flex-wrap gap-1.5">
+              {COPILOT_LANGUAGES.map((mode) => (
                 <button
                   key={mode}
                   type="button"
@@ -44,6 +128,31 @@ export function SettingsView({ className = '' }: { className?: string }) {
                   }`}
                 >
                   {mode}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2DDD5]">
+            <div>
+              <p className="text-sm font-medium text-[#1C1917]">Copilot Reply Tone</p>
+              <p className="text-xs text-[#78716C] mt-0.5">
+                Short direct shopkeeper replies vs detailed breakdowns
+              </p>
+            </div>
+            <div className="flex gap-1.5">
+              {(['concise', 'detailed'] as const).map((tone) => (
+                <button
+                  key={tone}
+                  type="button"
+                  onClick={() => setTonePreference(tone)}
+                  className={`px-3 py-1.5 text-xs font-medium capitalize border transition-colors cursor-pointer ${
+                    tonePreference === tone
+                      ? 'bg-[#1C1917] text-[#FAF8F5] border-[#1C1917]'
+                      : 'bg-[#F3F0EA] text-[#78716C] border-[#E2DDD5] hover:text-[#1C1917] hover:border-[#1C1917]'
+                  }`}
+                >
+                  {tone}
                 </button>
               ))}
             </div>
@@ -131,10 +240,11 @@ export function SettingsView({ className = '' }: { className?: string }) {
           )}
           <button
             type="button"
+            disabled={saving}
             onClick={handleSave}
-            className="px-4 py-2 text-xs md:text-sm font-medium border border-[#C84B31] bg-[#C84B31] text-[#FAF8F5] hover:opacity-90 cursor-pointer transition-opacity"
+            className="px-4 py-2 text-xs md:text-sm font-medium border border-[#C84B31] bg-[#C84B31] text-[#FAF8F5] hover:opacity-90 disabled:opacity-50 cursor-pointer transition-opacity"
           >
-            Save Preferences
+            {saving ? 'Saving…' : 'Save Preferences'}
           </button>
         </div>
       </Card>

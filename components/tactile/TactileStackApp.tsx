@@ -377,6 +377,25 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
     [activityLog]
   );
 
+  const recentCopilotTransactions = useMemo(
+    () =>
+      activityLog.slice(0, 30).map((e) => ({
+        productId: e.itemId,
+        productName: e.itemName,
+        actionType:
+          e.type === 'RESTOCK'
+            ? 'RESTOCK'
+            : typeof e.delta === 'number' && e.delta < 0
+            ? 'SALE'
+            : e.type,
+        quantityChanged: e.delta ?? 0,
+        unit: 'units',
+        rawTranscript: e.note,
+        createdAt: e.timestamp,
+      })),
+    [activityLog]
+  );
+
   const agentCatalog = useMemo(
     () =>
       items.map((item) => ({
@@ -580,6 +599,7 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
           isOpen={isAgentOpen}
           onClose={() => setIsAgentOpen(false)}
           catalog={agentCatalog}
+          recentTransactions={recentCopilotTransactions}
           useServerApi
           onApplyActions={handleApplyAgentActions}
         />

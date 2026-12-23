@@ -4,64 +4,85 @@ import {
   AgentInventoryItem,
   AgentProposedAction,
   AgentResponsePayload,
+  CopilotIntent,
+  CopilotProposedChange,
+  CopilotTransactionSummary,
+  DEFAULT_STORE_PROFILE,
+  StoreProfileData,
 } from './agent-types';
 
 const WORD_NUMBERS: Record<string, number> = {
   zero: 0,
   one: 1,
   ek: 1,
+  oka: 1,
+  okati: 1,
   two: 2,
   do: 2,
+  rendu: 2,
   three: 3,
   teen: 3,
+  moodu: 3,
   four: 4,
   char: 4,
+  naalugu: 4,
   five: 5,
   paanch: 5,
   panch: 5,
+  aidu: 5,
   six: 6,
   chhah: 6,
   cheh: 6,
+  aaru: 6,
   seven: 7,
   saat: 7,
+  edu: 7,
   eight: 8,
   aath: 8,
+  enimidi: 8,
   nine: 9,
   nau: 9,
+  tommidi: 9,
   ten: 10,
   das: 10,
+  padi: 10,
   eleven: 11,
   twelve: 12,
   fifteen: 15,
   twenty: 20,
   bees: 20,
+  iravai: 20,
   twentyfive: 25,
   thirty: 30,
   forty: 40,
   fifty: 50,
   pachas: 50,
+  yabhai: 50,
   hundred: 100,
   sau: 100,
+  vanda: 100,
   half: 0.5,
   aadha: 0.5,
   adho: 0.5,
+  ara: 0.5,
   quarter: 0.25,
   paav: 0.25,
   pau: 0.25,
+  paavu: 0.25,
   dedh: 1.5,
   dhai: 2.5,
 };
 
-const HINGLISH_SYNONYMS: Array<{ terms: string[]; keywords: string[] }> = [
-  { terms: ['rice', 'basmati'], keywords: ['chawal', 'rice', 'basmati'] },
-  { terms: ['sugar'], keywords: ['cheeni', 'shakkar', 'sugar'] },
-  { terms: ['oil', 'mustard', 'sunflower', 'ghee'], keywords: ['tel', 'oil', 'ghee', 'mustard'] },
-  { terms: ['milk', 'dairy'], keywords: ['doodh', 'milk', 'toned'] },
-  { terms: ['tea'], keywords: ['chai', 'patti', 'tea'] },
-  { terms: ['soap', 'bathing'], keywords: ['sabun', 'soap', 'bathing'] },
+const MULTILINGUAL_SYNONYMS: Array<{ terms: string[]; keywords: string[] }> = [
+  { terms: ['rice', 'basmati'], keywords: ['chawal', 'rice', 'basmati', 'biyyam'] },
+  { terms: ['sugar'], keywords: ['cheeni', 'shakkar', 'sugar', 'panchadara', 'chakkera'] },
+  { terms: ['oil', 'mustard', 'sunflower', 'ghee'], keywords: ['tel', 'oil', 'ghee', 'mustard', 'noone', 'nune'] },
+  { terms: ['milk', 'dairy'], keywords: ['doodh', 'milk', 'toned', 'paalu', 'palu'] },
+  { terms: ['tea'], keywords: ['chai', 'patti', 'tea', 'teapodi'] },
+  { terms: ['soap', 'bathing'], keywords: ['sabun', 'soap', 'bathing', 'sabbu'] },
   { terms: ['biscuit', 'marie'], keywords: ['biscuit', 'biscuits', 'marie'] },
-  { terms: ['dal', 'toor', 'pulse'], keywords: ['daal', 'dal', 'toor'] },
-  { terms: ['wheat', 'flour', 'atta'], keywords: ['atta', 'flour', 'gehu', 'wheat'] },
+  { terms: ['dal', 'toor', 'pulse'], keywords: ['daal', 'dal', 'toor', 'pappu', 'kandi'] },
+  { terms: ['wheat', 'flour', 'atta'], keywords: ['atta', 'flour', 'gehu', 'wheat', 'pindi', 'godhuma'] },
   { terms: ['detergent', 'washing'], keywords: ['detergent', 'surf', 'washing'] },
 ];
 
@@ -85,6 +106,9 @@ const STOP_WORDS = new Set([
   'how',
   'much',
   'many',
+  'today',
+  'last',
+  'when',
 ]);
 
 function formatInr(amount: number): string {
@@ -96,6 +120,16 @@ function formatInr(amount: number): string {
 
 function itemLineValue(item: AgentInventoryItem): number {
   return Number((item.stockCount * item.unitPrice).toFixed(2));
+}
+
+function isSameCalendarDay(isoDate: string, refDate: Date): boolean {
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return false;
+  return (
+    d.getFullYear() === refDate.getFullYear() &&
+    d.getMonth() === refDate.getMonth() &&
+    d.getDate() === refDate.getDate()
+  );
 }
 
 function findMatchingItems(
@@ -124,7 +158,7 @@ function findMatchingItems(
       }
     }
 
-    for (const synGroup of HINGLISH_SYNONYMS) {
+    for (const synGroup of MULTILINGUAL_SYNONYMS) {
       const itemBelongs = synGroup.terms.some((t) => itemLower.includes(t));
       if (
         itemBelongs &&
@@ -168,58 +202,129 @@ function extractQuantityFromText(segment: string): number | null {
   return null;
 }
 
+function toProposedChanges(actions: AgentProposedAction[]): CopilotProposedChange[] {
+  return actions
+    .filter(
+      (a): a is Extract<AgentProposedAction, { type: 'ADJUST_STOCK' }> =>
+        a.type === 'ADJUST_STOCK'
+    )
+    .map((a) => ({
+      productId: a.productId,
+      productName: a.productName,
+      action: a.direction,
+      quantity: a.quantity,
+      unit: a.unit || 'units',
+      currentStock: a.currentStock,
+      newProjectedStock: a.projectedStock,
+    }));
+}
+
+function getGreetingPrefix(profile: StoreProfileData): string {
+  const owner = profile.ownerName?.trim() || 'Shopkeeper';
+  if (profile.preferredLanguage === 'Telugu' || profile.preferredLanguage === 'Tenglish') {
+    return `${owner} garu,`;
+  }
+  if (profile.preferredLanguage === 'Hindi' || profile.preferredLanguage === 'Hinglish') {
+    return `${owner} ji,`;
+  }
+  return `${owner},`;
+}
+
+function buildResult(
+  partial: Omit<AgentResponsePayload, 'mode' | 'proposedChanges'> & {
+    detectedIntent?: CopilotIntent;
+    referencedIds?: string[];
+    followUpSuggestions?: string[];
+  }
+): AgentResponsePayload {
+  return {
+    ...partial,
+    proposedChanges: toProposedChanges(partial.proposedActions),
+    mode: 'local',
+  };
+}
+
+export interface LocalAgentOptions {
+  storeProfile?: StoreProfileData;
+  recentTransactions?: CopilotTransactionSummary[];
+}
+
 /**
- * Rich conversational bilingual English/Hinglish local inventory agent.
- * Handles full item/value breakdowns, rankings, categories, suppliers,
- * greetings, low-stock checks, and explicit inventory action proposals.
+ * Personalized bilingual/multilingual local inventory Copilot fallback.
+ * Grounded in StoreProfile preferences, live Product catalog, and TransactionLog history.
  */
 export function runLocalInventoryAgent(
   rawMessage: string,
   catalog: AgentInventoryItem[],
-  history: AgentChatTurn[] = []
+  history: AgentChatTurn[] = [],
+  options: LocalAgentOptions = {}
 ): AgentResponsePayload {
+  const profile = options.storeProfile ?? DEFAULT_STORE_PROFILE;
+  const transactions = options.recentTransactions ?? [];
+  const greeting = getGreetingPrefix(profile);
+
   const message = rawMessage.trim().slice(0, 1000);
   const lower = message.toLowerCase();
-  const isHindiTone = /\b(hai|hain|kitna|kitne|kaun|kaunsa|batao|dikhao|mera|meri|mere|kya|aur|hua|karo|samaan|maal)\b/i.test(
-    lower
-  );
+  const isHindiTone =
+    profile.preferredLanguage === 'Hindi' ||
+    profile.preferredLanguage === 'Hinglish' ||
+    /\b(hai|hain|kitna|kitne|kaun|kaunsa|batao|dikhao|mera|meri|mere|kya|aur|hua|karo|samaan|maal)\b/i.test(
+      lower
+    );
+  const isTeluguTone =
+    profile.preferredLanguage === 'Telugu' ||
+    profile.preferredLanguage === 'Tenglish' ||
+    /\b(entha|enni|cheppandi|chupinchandi|undi|unnayi|ammanu|techamu|konaledu|stock lo)\b/i.test(
+      lower
+    );
+
+  const thresholdFor = (item: AgentInventoryItem) =>
+    item.reorderThreshold > 0 ? item.reorderThreshold : profile.lowStockThresholdDefault;
 
   const totalUnits = catalog.reduce((sum, item) => sum + item.stockCount, 0);
   const totalValue = catalog.reduce((sum, item) => sum + itemLineValue(item), 0);
-  const lowItems = catalog.filter((item) => item.stockCount <= item.reorderThreshold);
+  const lowItems = catalog.filter((item) => item.stockCount <= thresholdFor(item));
 
   if (catalog.length === 0) {
-    return {
-      reply:
-        'Your inventory ledger currently has no items. Add a product first, or ask me like: "Add new item Basmati Rice price 120 stock 25".',
+    return buildResult({
+      reply: `${greeting} ${profile.shopName} currently has no products in the catalog. Add a product first or say "Add new item Basmati Rice price 95 stock 25".`,
+      detectedIntent: 'SUMMARY',
+      followUpSuggestions: ['Add new item Sugar price 50 stock 20'],
       proposedActions: [],
-      mode: 'local',
-    };
+    });
   }
 
   // 1. Conversational greetings / small talk / help
   if (
-    /^(?:hi|hello|hey|namaste|hii+|good\s*(?:morning|afternoon|evening)|how\s*are\s*you|who\s*are\s*you|what\s*can\s*you\s*do|help)\b[?!.\s]*$/i.test(
+    /^(?:hi|hello|hey|namaste|namaskaram|hii+|good\s*(?:morning|afternoon|evening)|how\s*are\s*you|who\s*are\s*you|what\s*can\s*you\s*do|help)\b[?!.\s]*$/i.test(
       lower
     ) ||
-    /\b(thank\s*you|thanks|shukriya|dhanyavaad)\b/i.test(lower)
+    /\b(thank\s*you|thanks|shukriya|dhanyavaad|dhanyavadamulu)\b/i.test(lower)
   ) {
-    if (/\b(thank\s*you|thanks|shukriya|dhanyavaad)\b/i.test(lower)) {
-      return {
-        reply: isHindiTone
-          ? 'Aapka swagat hai! Jab bhi stock check karna ho ya update karna ho, bas bataiye.'
-          : "You're welcome! Let me know anytime you want to check stock, calculate value, or update any item.",
+    if (/\b(thank\s*you|thanks|shukriya|dhanyavaad|dhanyavadamulu)\b/i.test(lower)) {
+      return buildResult({
+        reply: isTeluguTone
+          ? `${greeting} meeku eppudu kavali ante appudu stock check cheyadaniki nenu ikkade unnanu!`
+          : isHindiTone
+          ? `${greeting} aapka swagat hai! ${profile.shopName} ka stock jab bhi check ya update karna ho, bas boliye.`
+          : `You're welcome, ${profile.ownerName}! I'm always ready to help manage ${profile.shopName}.`,
+        detectedIntent: 'QA',
+        followUpSuggestions: ['What items are low in stock?', 'List all items & values'],
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
 
-    return {
-      reply: isHindiTone
-        ? `Namaste! Main aapka TalkStock AI Assistant hoon. Abhi aapke paas ${catalog.length} items (${totalUnits} total units) hain jinki kul keemat ${formatInr(totalValue)} hai${lowItems.length > 0 ? `, aur ${lowItems.length} items low stock mein hain` : ''}. Aap mujhse item list, price, low stock, ya Hinglish stock update pooch sakte hain.`
-        : `Hi! I'm your TalkStock AI Assistant. Right now you have ${catalog.length} items (${totalUnits} units) worth ${formatInr(totalValue)}${lowItems.length > 0 ? `, with ${lowItems.length} below reorder minimum` : ''}. Ask me anything—for example: "Give me the list of items and their value", "Which item is worth the most?", or "Aaj 4 Milk sell hua".`,
+    const intro = isTeluguTone
+      ? `Namaskaram ${profile.ownerName} garu! Nenu ${profile.shopName} Copilot. Prastutam ${catalog.length} items (${totalUnits} units, viluva ${formatInr(totalValue)}) unnayi${lowItems.length > 0 ? `, andulo ${lowItems.length} low stock lo unnayi` : ''}.`
+      : isHindiTone
+      ? `Namaste ${profile.ownerName} ji! Main ${profile.shopName} ka AI Copilot hoon. Abhi store mein ${catalog.length} items (${totalUnits} units, total keemat ${formatInr(totalValue)}) hain${lowItems.length > 0 ? `, aur ${lowItems.length} items low stock mein hain` : ''}.`
+      : `Hello ${profile.ownerName}! Welcome back to ${profile.shopName}. You have ${catalog.length} items (${totalUnits} units worth ${formatInr(totalValue)})${lowItems.length > 0 ? ` and ${lowItems.length} low-stock alerts` : ''}.`;
+
+    return buildResult({
+      reply: intro,
+      detectedIntent: 'SUMMARY',
       highlights: [
-        { label: 'Items', value: String(catalog.length), tone: 'normal' },
+        { label: profile.shopName, value: `${catalog.length} items`, tone: 'normal' },
         { label: 'Total Value', value: formatInr(totalValue), tone: 'normal' },
         {
           label: 'Low Stock',
@@ -227,12 +332,148 @@ export function runLocalInventoryAgent(
           tone: lowItems.length > 0 ? 'warning' : 'normal',
         },
       ],
+      followUpSuggestions: [
+        'What items are low in stock?',
+        'How much revenue did I make today?',
+      ],
       proposedActions: [],
-      mode: 'local',
-    };
+    });
   }
 
-  // 2. Create new product command
+  // 2. Transaction History / Revenue / Top Sold Today / Last Restock Queries
+  const asksTransactions =
+    /\b(sold\s*(most|today)|top\s*selling|revenue|sales?\s*today|earnings|how\s*much\s*did\s*i\s*(sell|make)|last\s*restock|when\s*did\s*i\s*(restock|add|sell)|recent\s*(activity|sales|transactions|history)|aaj\s*(kya|kitna)\s*(bika|becha|kamaya)|eroju\s*sales)\b/i.test(
+      lower
+    );
+
+  if (asksTransactions) {
+    if (transactions.length === 0) {
+      return buildResult({
+        reply: `${greeting} I don't have any recorded sales or restock transactions for ${profile.shopName} yet. Once you confirm stock updates or record voice entries, I'll track daily sales and restock dates automatically.`,
+        detectedIntent: 'QA',
+        followUpSuggestions: ['List all items & values', 'What items are low in stock?'],
+        proposedActions: [],
+      });
+    }
+
+    const now = new Date();
+    const todayTx = transactions.filter((tx) => isSameCalendarDay(tx.createdAt, now));
+    const sourceTx = todayTx.length > 0 ? todayTx : transactions;
+    const priceById = new Map(catalog.map((c) => [c.id, c.unitPrice]));
+    const priceByName = new Map(catalog.map((c) => [c.name.toLowerCase(), c.unitPrice]));
+
+    // Last restock query for specific item ("When did I last restock oil?")
+    if (/last\s*restock|when\s*did\s*i\s*(restock|add|receive)/i.test(lower)) {
+      const targetItem = findMatchingItem(message, catalog);
+      const restocks = transactions.filter((t) => {
+        const isRes = t.actionType === 'RESTOCK' || t.quantityChanged > 0;
+        if (!isRes) return false;
+        if (!targetItem) return true;
+        return (
+          t.productId === targetItem.id ||
+          t.productName.toLowerCase() === targetItem.name.toLowerCase()
+        );
+      });
+
+      if (restocks.length === 0) {
+        return buildResult({
+          reply: targetItem
+            ? `${greeting} there is no restock entry recorded recently for ${targetItem.name}.`
+            : `${greeting} no restock transactions appear in the last ${transactions.length} entries.`,
+          detectedIntent: 'QA',
+          referencedIds: targetItem ? [targetItem.id] : [],
+          followUpSuggestions: targetItem
+            ? [`Add 10 to ${targetItem.name}`, 'What items are low in stock?']
+            : ['What items are low in stock?'],
+          proposedActions: [],
+        });
+      }
+
+      const latest = restocks[0];
+      const formattedDate = new Date(latest.createdAt).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      return buildResult({
+        reply: `${greeting} the last restock for ${latest.productName} was +${Math.abs(latest.quantityChanged)} ${latest.unit || 'units'} on ${formattedDate}.`,
+        detectedIntent: 'QA',
+        referencedIds: latest.productId ? [latest.productId] : [],
+        followUpSuggestions: ['List recent transactions', 'What items are low in stock?'],
+        proposedActions: [],
+      });
+    }
+
+    // Revenue & top-sold calculation
+    const soldTotals = new Map<string, { name: string; qty: number; rev: number; unit: string }>();
+    let totalRev = 0;
+
+    for (const tx of sourceTx) {
+      if (tx.actionType !== 'SALE' && tx.quantityChanged >= 0) continue;
+      const qty = Math.abs(tx.quantityChanged);
+      const unitPrice =
+        (tx.productId ? priceById.get(tx.productId) : undefined) ??
+        priceByName.get(tx.productName.toLowerCase()) ??
+        0;
+      const rev = qty * unitPrice;
+      totalRev += rev;
+
+      const key = tx.productName.toLowerCase();
+      const prev = soldTotals.get(key) ?? {
+        name: tx.productName,
+        qty: 0,
+        rev: 0,
+        unit: tx.unit || 'units',
+      };
+      prev.qty += qty;
+      prev.rev += rev;
+      soldTotals.set(key, prev);
+    }
+
+    const ranked = Array.from(soldTotals.values()).sort((a, b) => b.qty - a.qty);
+    const timeframeLabel = todayTx.length > 0 ? 'today' : `across your last ${transactions.length} transactions`;
+
+    if (ranked.length === 0) {
+      const latest = transactions[0];
+      return buildResult({
+        reply: `${greeting} no sales have been logged ${timeframeLabel}. Most recent activity: ${latest.actionType} on ${latest.productName} (${latest.quantityChanged > 0 ? '+' : ''}${latest.quantityChanged}).`,
+        detectedIntent: 'QA',
+        followUpSuggestions: ['What items are low in stock?', 'List all items & values'],
+        proposedActions: [],
+      });
+    }
+
+    const top = ranked[0];
+    const summaryLines = ranked
+      .slice(0, 4)
+      .map(
+        (r, i) =>
+          `${i + 1}. ${r.name}: ${Number(r.qty.toFixed(2))} ${r.unit} (${formatInr(r.rev)})`
+      )
+      .join('\n');
+
+    return buildResult({
+      reply: `${greeting} ${timeframeLabel}, estimated sales revenue is ${formatInr(totalRev)} and your top-selling item is ${top.name} (${Number(top.qty.toFixed(2))} ${top.unit}, ${formatInr(top.rev)}).\n\n${summaryLines}`,
+      detectedIntent: 'SUMMARY',
+      highlights: [
+        {
+          label: todayTx.length > 0 ? "Today's Sales" : 'Recent Sales',
+          value: formatInr(totalRev),
+          tone: 'normal',
+        },
+        {
+          label: 'Top Seller',
+          value: `${top.name.split(' ')[0]} (${Number(top.qty.toFixed(2))})`,
+          tone: 'normal',
+        },
+      ],
+      followUpSuggestions: ['What items are low in stock?', 'List all items & values'],
+      proposedActions: [],
+    });
+  }
+
+  // 3. Create new product command
   const createMatch = message.match(
     /^(?:add|create)\s+(?:a\s+)?(?:new\s+)?(?:item|product|card)\s+(.+)$/i
   );
@@ -260,8 +501,9 @@ export function runLocalInventoryAgent(
 
     const cleanName = rest.replace(/[,.;]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (cleanName.length >= 2) {
-      return {
-        reply: `I prepared a new inventory card for "${cleanName}" (${stockCount} units at ${formatInr(unitPrice)} each). Review and click Apply Changes to save it.`,
+      return buildResult({
+        reply: `${greeting} I prepared a new inventory card for "${cleanName}" (${stockCount} units at ${formatInr(unitPrice)} each). Approve below to save it to ${profile.shopName}.`,
+        detectedIntent: 'STOCK_ACTION',
         proposedActions: [
           {
             id: `act-create-${Date.now()}`,
@@ -270,24 +512,25 @@ export function runLocalInventoryAgent(
             category,
             stockCount,
             unitPrice,
-            reorderThreshold: Math.max(5, Math.round(stockCount * 0.3)),
+            reorderThreshold: profile.lowStockThresholdDefault,
             supplier: 'Direct Vendor',
             unit: 'units',
           },
         ],
-        mode: 'local',
-      };
+      });
     }
   }
 
-  // 3. Rename command: "rename X to Y"
+  // 4. Rename or reprice commands
   const renameMatch = message.match(/rename\s+(.+?)\s+(?:to|as)\s+(.+)$/i);
   if (renameMatch) {
     const target = findMatchingItem(renameMatch[1], catalog);
     const newName = renameMatch[2].trim().replace(/^["']|["']$/g, '').slice(0, 120);
     if (target && newName.length >= 2) {
-      return {
-        reply: `Ready to rename "${target.name}" to "${newName}". Click Apply Changes to update your ledger.`,
+      return buildResult({
+        reply: `${greeting} ready to rename "${target.name}" to "${newName}". Click Apply Changes below to confirm.`,
+        detectedIntent: 'STOCK_ACTION',
+        referencedIds: [target.id],
         proposedActions: [
           {
             id: `act-edit-${target.id}`,
@@ -297,12 +540,10 @@ export function runLocalInventoryAgent(
             newName,
           },
         ],
-        mode: 'local',
-      };
+      });
     }
   }
 
-  // 4. Price update command: "set X price to 120" / "change price of X to 120"
   const priceEditMatch = message.match(
     /(?:set|change|update)\s+(?:the\s+)?(?:price\s+of\s+)?(.+?)\s+(?:price\s+)?(?:to|=)\s*₹?\s*(\d+(?:\.\d{1,2})?)/i
   );
@@ -310,8 +551,10 @@ export function runLocalInventoryAgent(
     const target = findMatchingItem(priceEditMatch[1], catalog);
     const nextPrice = Number(priceEditMatch[2]);
     if (target && Number.isFinite(nextPrice) && nextPrice >= 0) {
-      return {
-        reply: `Ready to update "${target.name}" price from ${formatInr(target.unitPrice)} to ${formatInr(nextPrice)}.`,
+      return buildResult({
+        reply: `${greeting} ready to update "${target.name}" price from ${formatInr(target.unitPrice)} to ${formatInr(nextPrice)}. Confirm below to apply.`,
+        detectedIntent: 'STOCK_ACTION',
+        referencedIds: [target.id],
         proposedActions: [
           {
             id: `act-price-${target.id}`,
@@ -321,28 +564,29 @@ export function runLocalInventoryAgent(
             newPrice: nextPrice,
           },
         ],
-        mode: 'local',
-      };
+      });
     }
   }
 
-  // 5. Explicit stock edit / Hinglish or English sell/add clauses
+  // 5. Explicit stock edit / Hinglish / Tenglish / Hindi / English commands
   const wantsRestockAll = /\brestock\s*(all|low|every)\b/i.test(lower);
-  const hasExplicitActionVerb = /\b(add|added|restock|restocked|aaya|le aaya|daala|kharida|plus|increase|jod|bhar|sold|sale|becha|bech|diya|nikala|sell|minus|reduce|deduct|remove|bika)\b/i.test(
-    lower
-  );
+  const hasExplicitActionVerb =
+    /\b(add|added|restock|restocked|mark|aaya|le aaya|daala|kharida|received|plus|increase|jod|bhar|sold|sale|becha|bech|diya|nikala|sell|minus|reduce|deduct|remove|bika|ammanu|techamu|kudichanu|kalupu|thiyyi)\b/i.test(
+      lower
+    );
 
   if (wantsRestockAll) {
     if (lowItems.length === 0) {
-      return {
-        reply: `All ${catalog.length} items are already above their reorder thresholds—no restocking needed right now.`,
+      return buildResult({
+        reply: `${greeting} all ${catalog.length} items are safely above threshold — no restock batch needed right now.`,
+        detectedIntent: 'LOW_STOCK_ALERT',
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
 
     const actions: AgentProposedAction[] = lowItems.map((item) => {
-      const targetLevel = Math.max(item.reorderThreshold * 2, item.stockCount + 10);
+      const thresh = thresholdFor(item);
+      const targetLevel = Math.max(thresh * 2, item.stockCount + 10);
       const qty = Math.max(1, Number((targetLevel - item.stockCount).toFixed(2)));
       return {
         id: `act-restock-${item.id}`,
@@ -351,7 +595,7 @@ export function runLocalInventoryAgent(
         productName: item.name,
         direction: 'RESTOCK',
         quantity: qty,
-        unit: item.unit,
+        unit: item.unit || 'units',
         currentStock: item.stockCount,
         projectedStock: Number((item.stockCount + qty).toFixed(3)),
       };
@@ -363,24 +607,26 @@ export function runLocalInventoryAgent(
       return sum + act.quantity * (item?.unitPrice ?? 0);
     }, 0);
 
-    return {
-      reply: `I prepared a restock batch for all ${lowItems.length} low-stock item${lowItems.length === 1 ? '' : 's'} (targeting 2× reorder minimum, estimated purchase cost ${formatInr(estimatedCost)}). Review below and click Apply Changes.`,
+    return buildResult({
+      reply: `${greeting} I prepared a replenishment batch for all ${lowItems.length} low-stock item${lowItems.length === 1 ? '' : 's'} (est. ${formatInr(estimatedCost)}). Review the confirmation card and approve when ready.`,
+      detectedIntent: 'STOCK_ACTION',
+      referencedIds: lowItems.map((i) => i.id),
       highlights: [
         ...lowItems.slice(0, 4).map((item) => ({
           label: item.name,
-          value: `${item.stockCount} / ${item.reorderThreshold} min`,
+          value: `${item.stockCount} / ${thresholdFor(item)} min`,
           tone: 'warning' as const,
         })),
         { label: 'Est. Cost', value: formatInr(estimatedCost), tone: 'normal' },
       ],
+      followUpSuggestions: ['List all items & values'],
       proposedActions: actions,
-      mode: 'local',
-    };
+    });
   }
 
   if (hasExplicitActionVerb && extractQuantityFromText(lower) !== null) {
     const segments = message
-      .split(/[,.;\n]|(?:\band\b)|(?:\baur\b)/i)
+      .split(/[,.;\n]|(?:\band\b)|(?:\baur\b)|(?:\bmariyu\b)/i)
       .map((s) => s.trim())
       .filter(Boolean);
 
@@ -388,12 +634,14 @@ export function runLocalInventoryAgent(
     const unmatchedSegments: string[] = [];
 
     for (const segment of segments) {
-      const isRestock = /\b(add|added|restock|restocked|aaya|le aaya|daala|kharida|received|plus|increase|jod|bhar)\b/i.test(
-        segment
-      );
-      const isSale = /\b(sold|sale|becha|bech|diya|nikala|sell|minus|reduce|deduct|remove|bika|hua)\b/i.test(
-        segment
-      );
+      const isRestock =
+        /\b(add|added|restock|restocked|aaya|le aaya|daala|kharida|received|plus|increase|jod|bhar|techamu|kalupu)\b/i.test(
+          segment
+        );
+      const isSale =
+        /\b(sold|sale|becha|bech|diya|nikala|sell|minus|reduce|deduct|remove|bika|hua|ammanu|thiyyi)\b/i.test(
+          segment
+        );
       const matchedItem = findMatchingItem(segment, catalog);
       const qty = extractQuantityFromText(segment);
 
@@ -411,7 +659,7 @@ export function runLocalInventoryAgent(
           productName: matchedItem.name,
           direction,
           quantity: qty,
-          unit: matchedItem.unit,
+          unit: matchedItem.unit || 'units',
           currentStock: matchedItem.stockCount,
           projectedStock,
         });
@@ -424,7 +672,7 @@ export function runLocalInventoryAgent(
       const summaryText = actions
         .map((a) =>
           a.type === 'ADJUST_STOCK'
-            ? `${a.direction === 'RESTOCK' ? '+' : '-'}${a.quantity} on ${a.productName}`
+            ? `${a.direction === 'RESTOCK' ? '+' : '-'}${a.quantity} ${a.unit || ''} ${a.productName}`.trim()
             : a.type === 'EDIT_ITEM'
             ? a.productName
             : a.name
@@ -435,25 +683,30 @@ export function runLocalInventoryAgent(
           ? ` Could not match: "${unmatchedSegments.join('; ')}".`
           : '';
 
-      return {
-        reply: `Prepared ${actions.length} stock update${actions.length === 1 ? '' : 's'} (${summaryText}). Confirm below to apply to your ledger.${extraNote}`,
+      return buildResult({
+        reply: `${greeting} prepared ${actions.length} proposed update${actions.length === 1 ? '' : 's'} (${summaryText}) for confirmation.${extraNote}`,
+        detectedIntent: 'STOCK_ACTION',
+        referencedIds: actions
+          .map((a) => ('productId' in a ? a.productId : ''))
+          .filter(Boolean),
+        followUpSuggestions: ['What items are low in stock?', 'How much revenue did I make today?'],
         proposedActions: actions,
-        mode: 'local',
-      };
+      });
     }
 
     if (unmatchedSegments.length > 0) {
-      return {
-        reply: `I understood your stock update ("${unmatchedSegments.join('; ')}"), but couldn't match any item in your current catalog (${catalog.map((c) => c.name).slice(0, 5).join(', ')}). Check the item name and try again.`,
+      return buildResult({
+        reply: `${greeting} I understood "${unmatchedSegments.join('; ')}", but couldn't match an item in ${profile.shopName}'s catalog (${catalog.map((c) => c.name).slice(0, 5).join(', ')}). Which item did you mean?`,
+        detectedIntent: 'QA',
+        followUpSuggestions: ['List all items & values'],
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
   }
 
-  // 6. Full list of items + prices/values (exact fix for "give me the list of items and their value")
+  // 6. Full list of items + prices/values
   const wantsItemList =
-    /(list|all\s*items|every\s*item|full\s*catalog|what\s*(?:do\s*we|items\s*do\s*(?:we|i))\s*have|each\s*item|show\s*(?:me\s*)?(?:all|the\s*items|products|prices)|inventory\s*list|their\s*value|sabhi\s*items|samaan\s*ki\s*list)/i.test(
+    /(list|all\s*items|every\s*item|full\s*catalog|what\s*(?:do\s*we|items\s*do\s*(?:we|i))\s*have|each\s*item|show\s*(?:me\s*)?(?:all|the\s*items|products|prices)|inventory\s*list|their\s*value|sabhi\s*items|samaan\s*ki\s*list|anni\s*items)/i.test(
       lower
     );
 
@@ -461,12 +714,14 @@ export function runLocalInventoryAgent(
     const sorted = [...catalog].sort((a, b) => itemLineValue(b) - itemLineValue(a));
     const lines = sorted.map((item, idx) => {
       const val = itemLineValue(item);
-      const lowTag = item.stockCount <= item.reorderThreshold ? ' [LOW]' : '';
+      const lowTag = item.stockCount <= thresholdFor(item) ? ' [LOW]' : '';
       return `${idx + 1}. ${item.name} — ${item.stockCount} ${item.unit || 'units'} × ${formatInr(item.unitPrice)} = ${formatInr(val)}${lowTag}`;
     });
 
-    return {
-      reply: `Here are all ${catalog.length} items sorted by total stock value:\n\n${lines.join('\n')}\n\nTotal: ${totalUnits} units worth ${formatInr(totalValue)}.`,
+    return buildResult({
+      reply: `${greeting} here are all ${catalog.length} items in ${profile.shopName} sorted by value:\n\n${lines.join('\n')}\n\nTotal: ${totalUnits} units worth ${formatInr(totalValue)}.`,
+      detectedIntent: 'SUMMARY',
+      referencedIds: sorted.map((i) => i.id),
       highlights: [
         { label: 'Items', value: String(catalog.length), tone: 'normal' },
         { label: 'Total Units', value: String(totalUnits), tone: 'normal' },
@@ -477,12 +732,12 @@ export function runLocalInventoryAgent(
           tone: 'normal',
         },
       ],
+      followUpSuggestions: ['What items are low in stock?', 'Which item is most expensive?'],
       proposedActions: [],
-      mode: 'local',
-    };
+    });
   }
 
-  // 7. Rankings / Superlatives ("most expensive", "cheapest", "highest value", "lowest stock", "highest stock")
+  // 7. Rankings / Superlatives
   if (
     /(most\s*expensive|highest\s*price|costliest|priciest|cheapest|lowest\s*price|highest\s*value|most\s*valuable|lowest\s*value|highest\s*stock|most\s*stock|lowest\s*stock|least\s*stock|sabse\s*(?:mehnga|sasta|zyada|kam))/i.test(
       lower
@@ -494,100 +749,105 @@ export function runLocalInventoryAgent(
 
     if (/cheapest|lowest\s*price|sasta/i.test(lower)) {
       const target = byPriceDesc[byPriceDesc.length - 1];
-      return {
-        reply: `${target.name} has the lowest unit price at ${formatInr(target.unitPrice)} (${target.stockCount} in stock, worth ${formatInr(itemLineValue(target))}).`,
-        highlights: byPriceDesc
-          .slice(-3)
-          .reverse()
-          .map((i) => ({ label: i.name, value: formatInr(i.unitPrice), tone: 'normal' })),
+      return buildResult({
+        reply: `${greeting} ${target.name} has the lowest unit price at ${formatInr(target.unitPrice)} (${target.stockCount} ${target.unit || 'units'} left).`,
+        detectedIntent: 'QA',
+        referencedIds: [target.id],
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
 
     if (/most\s*expensive|highest\s*price|costliest|priciest|mehnga/i.test(lower)) {
       const target = byPriceDesc[0];
-      return {
-        reply: `${target.name} has the highest unit price at ${formatInr(target.unitPrice)} (${target.stockCount} in stock, total value ${formatInr(itemLineValue(target))}).`,
+      return buildResult({
+        reply: `${greeting} ${target.name} has the highest unit price at ${formatInr(target.unitPrice)} (${target.stockCount} ${target.unit || 'units'} in stock, value ${formatInr(itemLineValue(target))}).`,
+        detectedIntent: 'QA',
+        referencedIds: [target.id],
         highlights: byPriceDesc
           .slice(0, 3)
           .map((i) => ({ label: i.name, value: formatInr(i.unitPrice), tone: 'normal' })),
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
 
     if (/lowest\s*value|least\s*value/i.test(lower)) {
       const target = byValDesc[byValDesc.length - 1];
-      return {
-        reply: `${target.name} holds the lowest total stock value at ${formatInr(itemLineValue(target))} (${target.stockCount} × ${formatInr(target.unitPrice)}).`,
+      return buildResult({
+        reply: `${greeting} ${target.name} holds the lowest stock value at ${formatInr(itemLineValue(target))}.`,
+        detectedIntent: 'QA',
+        referencedIds: [target.id],
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
 
     if (/highest\s*value|most\s*valuable|top\s*value/i.test(lower)) {
       const target = byValDesc[0];
-      return {
-        reply: `${target.name} accounts for the highest stock value at ${formatInr(itemLineValue(target))} (${target.stockCount} × ${formatInr(target.unitPrice)}).`,
+      return buildResult({
+        reply: `${greeting} ${target.name} has the highest stock value at ${formatInr(itemLineValue(target))} (${target.stockCount} × ${formatInr(target.unitPrice)}).`,
+        detectedIntent: 'QA',
+        referencedIds: [target.id],
         highlights: byValDesc
           .slice(0, 4)
           .map((i) => ({ label: i.name, value: formatInr(itemLineValue(i)), tone: 'normal' })),
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
 
     if (/lowest\s*stock|least\s*stock/i.test(lower)) {
       const target = byStockDesc[byStockDesc.length - 1];
-      return {
-        reply: `${target.name} currently has the lowest quantity at ${target.stockCount} ${target.unit || 'units'} (reorder minimum: ${target.reorderThreshold}).`,
+      return buildResult({
+        reply: `${greeting} ${target.name} has the lowest stock at ${target.stockCount} ${target.unit || 'units'} (threshold ${thresholdFor(target)}).`,
+        detectedIntent: 'LOW_STOCK_ALERT',
+        referencedIds: [target.id],
+        followUpSuggestions: [`Restock 10 ${target.name}`],
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
 
     const target = byStockDesc[0];
-    return {
-      reply: `${target.name} has the highest quantity in stock with ${target.stockCount} ${target.unit || 'units'} (worth ${formatInr(itemLineValue(target))}).`,
+    return buildResult({
+      reply: `${greeting} ${target.name} has the highest stock quantity with ${target.stockCount} ${target.unit || 'units'} (worth ${formatInr(itemLineValue(target))}).`,
+      detectedIntent: 'QA',
+      referencedIds: [target.id],
       proposedActions: [],
-      mode: 'local',
-    };
+    });
   }
 
   // 8. Low-stock watchlist query
   if (
-    /(low\s*(?:in\s+|on\s+)?stock|watchlist|running\s*low|shortage|reorder|out\s*of\s*stock|kam\s*stock|khatam|alert)/i.test(
+    /(low\s*(?:in\s+|on\s+)?stock|watchlist|running\s*low|shortage|reorder|out\s*of\s*stock|kam\s*stock|khatam|alert|takkuva)/i.test(
       lower
     )
   ) {
     if (lowItems.length === 0) {
-      return {
-        reply: `Great news — all ${catalog.length} items are safely above their reorder minimums.`,
+      return buildResult({
+        reply: `${greeting} all ${catalog.length} items in ${profile.shopName} are above their reorder minimums right now.`,
+        detectedIntent: 'LOW_STOCK_ALERT',
         highlights: [
           { label: 'Catalog Health', value: '100% stocked', tone: 'normal' },
           { label: 'Low Stock Items', value: '0', tone: 'normal' },
         ],
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
 
     const lines = lowItems.map(
       (i) =>
-        `• ${i.name}: ${i.stockCount} left (min ${i.reorderThreshold}) — ₹${i.unitPrice}/unit`
+        `• ${i.name}: ${i.stockCount} ${i.unit || 'units'} left (min ${thresholdFor(i)}) — ${formatInr(i.unitPrice)}`
     );
 
-    return {
-      reply: `${lowItems.length} item${lowItems.length === 1 ? ' is' : 's are'} running low right now:\n\n${lines.join('\n')}\n\nSay "Restock all low stock items" if you want me to prepare a replenishment batch.`,
+    return buildResult({
+      reply: `${greeting} ${lowItems.length} item${lowItems.length === 1 ? ' is' : 's are'} running low right now:\n\n${lines.join('\n')}`,
+      detectedIntent: 'LOW_STOCK_ALERT',
+      referencedIds: lowItems.map((i) => i.id),
       highlights: lowItems.slice(0, 4).map((item) => ({
         label: item.name,
-        value: `${item.stockCount} / ${item.reorderThreshold} min`,
+        value: `${item.stockCount} / ${thresholdFor(item)} min`,
         tone: 'warning' as const,
       })),
+      followUpSuggestions: ['Restock all low stock items', 'List all items & values'],
       proposedActions: [],
-      mode: 'local',
-    };
+    });
   }
 
   // 9. Category or Supplier breakdown query
@@ -607,11 +867,12 @@ export function runLocalInventoryAgent(
     const catLines = catItems.map(
       (i) => `• ${i.name}: ${i.stockCount} × ${formatInr(i.unitPrice)} = ${formatInr(itemLineValue(i))}`
     );
-    return {
-      reply: `${mentionedCategory} has ${catItems.length} item${catItems.length === 1 ? '' : 's'} totaling ${formatInr(catVal)}:\n\n${catLines.join('\n')}`,
+    return buildResult({
+      reply: `${greeting} ${mentionedCategory} has ${catItems.length} item${catItems.length === 1 ? '' : 's'} totaling ${formatInr(catVal)}:\n\n${catLines.join('\n')}`,
+      detectedIntent: 'QA',
+      referencedIds: catItems.map((i) => i.id),
       proposedActions: [],
-      mode: 'local',
-    };
+    });
   }
 
   if (/\b(categor(?:y|ies)|suppliers?|vendors?)\b/i.test(lower)) {
@@ -619,11 +880,11 @@ export function runLocalInventoryAgent(
       const supLines = catalog.map(
         (i) => `• ${i.name} — supplied by ${i.supplier || 'Direct Vendor'} (${formatInr(i.unitPrice)})`
       );
-      return {
-        reply: `Here are your items and their suppliers:\n\n${supLines.join('\n')}`,
+      return buildResult({
+        reply: `${greeting} here are your items and their suppliers:\n\n${supLines.join('\n')}`,
+        detectedIntent: 'QA',
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
 
     const catBreakdown = Array.from(categoriesMap.entries())
@@ -639,19 +900,19 @@ export function runLocalInventoryAgent(
       .map((c) => `• ${c.cat}: ${c.count} items, ${c.units} units (${formatInr(c.value)})`)
       .join('\n');
 
-    return {
-      reply: `Your ${catalog.length} items span ${catBreakdown.length} categories:\n\n${catText}`,
+    return buildResult({
+      reply: `${greeting} ${profile.shopName}'s ${catalog.length} items span ${catBreakdown.length} categories:\n\n${catText}`,
+      detectedIntent: 'SUMMARY',
       highlights: catBreakdown.slice(0, 4).map((c) => ({
         label: c.cat,
         value: formatInr(c.value),
         tone: 'normal',
       })),
       proposedActions: [],
-      mode: 'local',
-    };
+    });
   }
 
-  // 10. Total valuation / summary / overview / count query
+  // 10. Total valuation / summary
   if (
     /(total|valuation|worth|summary|overview|report|how\s*many\s*items|kitna\s*maal|value)/i.test(
       lower
@@ -676,21 +937,25 @@ export function runLocalInventoryAgent(
       },
     ];
 
-    return {
-      reply: `Your inventory currently holds ${totalUnits} total units across ${catalog.length} items with a combined value of ${formatInr(totalValue)}.${topCategory ? ` Top category by value is ${topCategory.cat} (${formatInr(topCategory.value)}).` : ''}${lowItems.length > 0 ? ` Note: ${lowItems.length} items are currently at low stock.` : ''}`,
+    return buildResult({
+      reply: `${greeting} ${profile.shopName} holds ${totalUnits} units across ${catalog.length} items worth ${formatInr(totalValue)}.${topCategory ? ` Top category: ${topCategory.cat} (${formatInr(topCategory.value)}).` : ''}${lowItems.length > 0 ? ` ${lowItems.length} item(s) are low in stock.` : ''}`,
+      detectedIntent: 'SUMMARY',
       highlights,
+      followUpSuggestions: ['List all items & values', 'What items are low in stock?'],
       proposedActions: [],
-      mode: 'local',
-    };
+    });
   }
 
-  // 11. Follow-up context check ("second one", "more details", "what about them", "price", etc.)
+  // 11. Item lookup or pronoun follow-up
   const matchedItems = findMatchingItems(message, catalog);
   if (matchedItems.length === 1) {
     const item = matchedItems[0];
-    const isLow = item.stockCount <= item.reorderThreshold;
-    return {
-      reply: `${item.name} (${item.category}): ${item.stockCount} ${item.unit || 'units'} in stock at ${formatInr(item.unitPrice)} per unit (total line value: ${formatInr(itemLineValue(item))}). Reorder minimum is ${item.reorderThreshold}.${item.supplier ? ` Supplier: ${item.supplier}.` : ''}${isLow ? ' Currently below reorder threshold.' : ''}`,
+    const thresh = thresholdFor(item);
+    const isLow = item.stockCount <= thresh;
+    return buildResult({
+      reply: `${greeting} ${item.name} (${item.category}): ${item.stockCount} ${item.unit || 'units'} in stock at ${formatInr(item.unitPrice)} each (total value ${formatInr(itemLineValue(item))}). Min threshold: ${thresh}.${item.supplier ? ` Supplier: ${item.supplier}.` : ''}${isLow ? ' Currently low in stock.' : ''}`,
+      detectedIntent: isLow ? 'LOW_STOCK_ALERT' : 'QA',
+      referencedIds: [item.id],
       highlights: [
         {
           label: 'Stock',
@@ -699,15 +964,11 @@ export function runLocalInventoryAgent(
         },
         { label: 'Unit Price', value: formatInr(item.unitPrice), tone: 'normal' },
         { label: 'Line Value', value: formatInr(itemLineValue(item)), tone: 'normal' },
-        {
-          label: 'Reorder Min',
-          value: String(item.reorderThreshold),
-          tone: isLow ? 'warning' : 'normal',
-        },
+        { label: 'Reorder Min', value: String(thresh), tone: isLow ? 'warning' : 'normal' },
       ],
+      followUpSuggestions: [`Restock 10 ${item.name}`, `Reduce ${item.name} by 2`],
       proposedActions: [],
-      mode: 'local',
-    };
+    });
   }
 
   if (matchedItems.length > 1) {
@@ -717,30 +978,35 @@ export function runLocalInventoryAgent(
         (item) =>
           `• ${item.name}: ${item.stockCount} × ${formatInr(item.unitPrice)} = ${formatInr(itemLineValue(item))}`
       );
-    return {
-      reply: `Here is the breakdown for those ${Math.min(matchedItems.length, 6)} matching items:\n\n${lines.join('\n')}`,
+    return buildResult({
+      reply: `${greeting} here is the breakdown for those ${Math.min(matchedItems.length, 6)} matching items:\n\n${lines.join('\n')}`,
+      detectedIntent: 'QA',
+      referencedIds: matchedItems.slice(0, 6).map((i) => i.id),
       proposedActions: [],
-      mode: 'local',
-    };
+    });
   }
 
-  // Check if previous turn was about an item and the user asks a follow-up pronoun question
   const lastAssistantMsg = [...history].reverse().find((h) => h.role === 'assistant');
   if (lastAssistantMsg && /\b(it|its|that|this|price|value|supplier|stock)\b/i.test(lower)) {
     const prevMatched = findMatchingItem(lastAssistantMsg.content, catalog);
     if (prevMatched) {
-      return {
-        reply: `For ${prevMatched.name}: current stock is ${prevMatched.stockCount} ${prevMatched.unit || 'units'}, unit price is ${formatInr(prevMatched.unitPrice)}, total value is ${formatInr(itemLineValue(prevMatched))}, reorder min is ${prevMatched.reorderThreshold}, supplier is ${prevMatched.supplier || 'Direct Vendor'}.`,
+      return buildResult({
+        reply: `${greeting} for ${prevMatched.name}: stock is ${prevMatched.stockCount} ${prevMatched.unit || 'units'}, price is ${formatInr(prevMatched.unitPrice)}, value is ${formatInr(itemLineValue(prevMatched))}, reorder min is ${thresholdFor(prevMatched)}.`,
+        detectedIntent: 'QA',
+        referencedIds: [prevMatched.id],
         proposedActions: [],
-        mode: 'local',
-      };
+      });
     }
   }
 
-  // 12. Smart fallback showing live store facts + helpful prompts
-  return {
-    reply: `You currently have ${catalog.length} inventory items totaling ${totalUnits} units worth ${formatInr(totalValue)} (${lowItems.length} low-stock). Ask me specifically about any item, say "List all items and their value", "Which item is most expensive?", or give an update like "Add 10 to Basmati Rice".`,
+  return buildResult({
+    reply: `${greeting} ${profile.shopName} has ${catalog.length} items (${totalUnits} units worth ${formatInr(totalValue)}, ${lowItems.length} low stock). Ask about any item, today's sales, or tell me to reduce/restock stock.`,
+    detectedIntent: 'QA',
+    followUpSuggestions: [
+      'List all items & values',
+      'What items are low in stock?',
+      'How much revenue did I make today?',
+    ],
     proposedActions: [],
-    mode: 'local',
-  };
+  });
 }

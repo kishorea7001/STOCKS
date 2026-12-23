@@ -9,6 +9,46 @@ export interface AgentInventoryItem {
   supplier?: string;
 }
 
+export interface StoreProfileData {
+  id?: string;
+  shopName: string;
+  ownerName: string;
+  preferredLanguage: 'Hinglish' | 'Telugu' | 'Hindi' | 'Tenglish' | 'English';
+  lowStockThresholdDefault: number;
+  tonePreference: 'concise' | 'detailed';
+  updatedAt?: string;
+}
+
+export const DEFAULT_STORE_PROFILE: StoreProfileData = {
+  shopName: 'Ramesh Kirana',
+  ownerName: 'Ramesh',
+  preferredLanguage: 'Hinglish',
+  lowStockThresholdDefault: 10,
+  tonePreference: 'concise',
+};
+
+export interface CopilotTransactionSummary {
+  productId?: string;
+  productName: string;
+  actionType: string;
+  quantityChanged: number;
+  unit?: string;
+  rawTranscript?: string;
+  createdAt: string;
+}
+
+export type CopilotIntent = 'QA' | 'STOCK_ACTION' | 'LOW_STOCK_ALERT' | 'SUMMARY';
+
+export interface CopilotProposedChange {
+  productId: string;
+  productName: string;
+  action: 'SALE' | 'RESTOCK';
+  quantity: number;
+  unit: string;
+  currentStock: number;
+  newProjectedStock: number;
+}
+
 export interface AgentChatTurn {
   role: 'user' | 'assistant';
   content: string;
@@ -56,7 +96,13 @@ export interface AgentHighlight {
 
 export interface AgentResponsePayload {
   reply: string;
+  detectedIntent?: CopilotIntent;
+  transcript?: string;
+  referencedIds?: string[];
+  proposedChanges?: CopilotProposedChange[];
+  followUpSuggestions?: string[];
   highlights?: AgentHighlight[];
   proposedActions: AgentProposedAction[];
+  storeProfile?: StoreProfileData;
   mode: 'gemini' | 'local';
 }
