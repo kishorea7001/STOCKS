@@ -568,10 +568,11 @@ export function runLocalInventoryAgent(
     }
   }
 
-  // 5. Explicit stock edit / Hinglish / Tenglish / Hindi / English commands
+  // 5. Explicit stock edit / order / Hinglish / Tenglish / Hindi / English commands
   const wantsRestockAll = /\brestock\s*(all|low|every)\b/i.test(lower);
+  const isExternalOrderPhrase = /\b(order|ordered|purchase|buy|mangao|mangwa)\b/i.test(lower);
   const hasExplicitActionVerb =
-    /\b(add|added|restock|restocked|mark|aaya|le aaya|daala|kharida|received|plus|increase|jod|bhar|sold|sale|becha|bech|diya|nikala|sell|minus|reduce|deduct|remove|bika|ammanu|techamu|kudichanu|kalupu|thiyyi)\b/i.test(
+    /\b(add|added|restock|restocked|mark|order|ordered|purchase|buy|mangao|mangwa|aaya|le aaya|daala|kharida|received|plus|increase|jod|bhar|sold|sale|becha|bech|diya|nikala|sell|minus|reduce|deduct|remove|bika|ammanu|techamu|kudichanu|kalupu|thiyyi)\b/i.test(
       lower
     );
 
@@ -635,7 +636,7 @@ export function runLocalInventoryAgent(
 
     for (const segment of segments) {
       const isRestock =
-        /\b(add|added|restock|restocked|aaya|le aaya|daala|kharida|received|plus|increase|jod|bhar|techamu|kalupu)\b/i.test(
+        /\b(add|added|restock|restocked|order|ordered|purchase|buy|mangao|mangwa|aaya|le aaya|daala|kharida|received|plus|increase|jod|bhar|techamu|kalupu)\b/i.test(
           segment
         );
       const isSale =
@@ -683,8 +684,12 @@ export function runLocalInventoryAgent(
           ? ` Could not match: "${unmatchedSegments.join('; ')}".`
           : '';
 
+      const orderNote = isExternalOrderPhrase
+        ? ' Note: TalkStock updates store inventory rather than placing automated supplier orders.'
+        : '';
+
       return buildResult({
-        reply: `${greeting} prepared ${actions.length} proposed update${actions.length === 1 ? '' : 's'} (${summaryText}) for confirmation.${extraNote}`,
+        reply: `${greeting} prepared ${actions.length} proposed update${actions.length === 1 ? '' : 's'} (${summaryText}) for confirmation.${orderNote}${extraNote}`,
         detectedIntent: 'STOCK_ACTION',
         referencedIds: actions
           .map((a) => ('productId' in a ? a.productId : ''))
@@ -695,6 +700,38 @@ export function runLocalInventoryAgent(
     }
 
     if (unmatchedSegments.length > 0) {
+      const requestedQty = extractQuantityFromText(lower) ?? 5;
+      const cleanedTarget = message
+        .replace(
+          /\b(please|can you|order|ordered|purchase|buy|mangao|mangwa|restock|add|reduce|sell|sold|units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?|of)\b/gi,
+          ' '
+        )
+        .replace(/^\s*\d+(?:\.\d{1,3})?\s+/, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+
+      if (isExternalOrderPhrase && cleanedTarget.length >= 2) {
+        return buildResult({
+          reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet, and TalkStock cannot place automated external vendor orders directly. If you want to track those ${requestedQty} units in your ledger, approve the new item card below or place the supplier order manually.`,
+          detectedIntent: 'STOCK_ACTION',
+          followUpSuggestions: ['List all items & values', 'What items are low in stock?'],
+          proposedActions: [
+            {
+              id: `act-create-order-${Date.now()}`,
+              type: 'CREATE_ITEM',
+              name: cleanedTarget,
+              category: catalog[0]?.category || 'General',
+              stockCount: requestedQty,
+              unitPrice: 0,
+              reorderThreshold: profile.lowStockThresholdDefault,
+              supplier: 'Direct Vendor',
+              unit: 'units',
+            },
+          ],
+        });
+      }
+
       return buildResult({
         reply: `${greeting} I understood "${unmatchedSegments.join('; ')}", but couldn't match an item in ${profile.shopName}'s catalog (${catalog.map((c) => c.name).slice(0, 5).join(', ')}). Which item did you mean?`,
         detectedIntent: 'QA',
