@@ -41,10 +41,10 @@ export interface InventoryAgentDrawerProps {
 }
 
 const STARTER_PROMPTS = [
-  'What items are low in stock?',
-  'Give me total inventory value',
-  'Restock all low stock items',
-  'Aaj 4 Toned Milk sell hua',
+  'List all items & values',
+  'What is low in stock?',
+  'Which item is costliest?',
+  'Aaj 2 Basmati Rice sell hua',
 ];
 
 function formatInr(val: number): string {
@@ -209,7 +209,7 @@ export function InventoryAgentDrawer({
     }
 
     if (!result) {
-      result = runLocalInventoryAgent(trimmed, catalog);
+      result = runLocalInventoryAgent(trimmed, catalog, historyPayload);
     }
 
     msgSeqRef.current += 1;
@@ -350,7 +350,7 @@ export function InventoryAgentDrawer({
             </div>
 
             {/* Chat Transcript */}
-            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-[#F3F0EA]">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 space-y-4 bg-[#F3F0EA]">
               {messages.map((msg) => {
                 const isUser = msg.role === 'user';
                 return (

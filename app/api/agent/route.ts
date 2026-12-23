@@ -3,24 +3,41 @@ import { db } from '@/lib/db';
 import { runServerInventoryAgent } from '@/lib/ai-agent';
 import { AgentInventoryItem } from '@/lib/agent-types';
 import { agentRequestSchema, readJsonWithLimit } from '@/lib/validation';
-import { logAuditEvent, requireAuth, safeErrorResponse } from '@/lib/security';
+import {
+  getClientIp,
+  getSessionFromRequest,
+  hashIp,
+  logAuditEvent,
+  safeErrorResponse,
+  verifySameOrigin,
+} from '@/lib/security';
 import { checkRateLimitAsync, rateLimitResponse } from '@/lib/rate-limit';
 
 /**
  * POST /api/agent
- * Authenticated conversational AI assistant endpoint.
- * - Requires active PostgreSQL session + same-origin verification
- * - Enforces distributed per-user rate limit & bounded 64KB JSON body
- * - Uses authenticated owner's active PostgreSQL catalog when available
+ * Conversational AI stock assistant endpoint.
+ * - Strictly enforces same-origin verification (CSRF protection)
+ * - Supports both authenticated PostgreSQL users (loads DB catalog) and
+ *   same-origin Demo Shopkeeper sandbox sessions (rate-limited per IP, read-only)
  */
 export async function POST(request: NextRequest) {
-  const auth = await requireAuth(request);
-  if (!auth.ok) return auth.response;
-
-  const rl = await checkRateLimitAsync(`ai:agent:${auth.session.userId}`, 25, 60_000);
-  if (!rl.allowed) return rateLimitResponse(rl);
+  if (!verifySameOrigin(request)) {
+    return NextResponse.json(
+      { success: false, error: 'Cross-origin request rejected.' },
+      { status: 403 }
+    );
+  }
 
   try {
+    const session = await getSessionFromRequest(request).catch(() => null);
+    const rateKey = session
+      ? `ai:agent:user:${session.userId}`
+      : `ai:agent:sandbox:${hashIp(getClientIp(request))}`;
+    const limit = session ? 30 : 15;
+
+    const rl = await checkRateLimitAsync(rateKey, limit, 60_000);
+    if (!rl.allowed) return rateLimitResponse(rl);
+
     const bodyRead = await readJsonWithLimit(request, 65_536);
     if (!bodyRead.ok) {
       return NextResponse.json(
@@ -47,10 +64,10 @@ export async function POST(request: NextRequest) {
 
     if (parsed.data.catalog && parsed.data.catalog.length > 0) {
       catalog = parsed.data.catalog;
-    } else {
+    } else if (session) {
       const dbProducts = await db.product.findMany({
         where: {
-          ownerId: auth.session.userId,
+          ownerId: session.userId,
           deletedAt: null,
         },
         select: {
@@ -73,6 +90,11 @@ export async function POST(request: NextRequest) {
         unitPrice: Number(p.pricePerUnit),
         unit: p.unit,
       }));
+    } else {
+      return NextResponse.json(
+        { success: false, error: 'Authentication or active catalog context required.' },
+        { status: 401 }
+      );
     }
 
     const result = await runServerInventoryAgent({
@@ -81,16 +103,18 @@ export async function POST(request: NextRequest) {
       catalog,
     });
 
-    await logAuditEvent({
-      actorId: auth.session.userId,
-      action: 'AI_AGENT_CHAT',
-      targetType: 'AI',
-      metadata: {
-        mode: result.mode,
-        proposedCount: result.proposedActions.length,
-      },
-      request,
-    });
+    if (session) {
+      await logAuditEvent({
+        actorId: session.userId,
+        action: 'AI_AGENT_CHAT',
+        targetType: 'AI',
+        metadata: {
+          mode: result.mode,
+          proposedCount: result.proposedActions.length,
+        },
+        request,
+      });
+    }
 
     return NextResponse.json({ success: true, data: result }, { status: 200 });
   } catch (error) {

@@ -579,7 +579,7 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
           isOpen={isAgentOpen}
           onClose={() => setIsAgentOpen(false)}
           catalog={agentCatalog}
-          useServerApi={userLabel !== 'Demo Shopkeeper'}
+          useServerApi
           onApplyActions={handleApplyAgentActions}
         />
 
