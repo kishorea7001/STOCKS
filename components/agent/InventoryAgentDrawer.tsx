@@ -291,10 +291,10 @@ export function InventoryAgentDrawer({
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 310, damping: 32 }}
-            className="relative z-10 h-full w-full max-w-[440px] bg-[#FAF8F5] border-l border-[#1C1917] flex flex-col font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif] text-[#1C1917]"
+            className="relative z-10 h-dvh max-h-dvh w-full sm:max-w-[440px] bg-[#FAF8F5] border-l border-[#1C1917] flex flex-col font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif] text-[#1C1917]"
           >
             {/* Header */}
-            <header className="px-5 py-4 border-b border-[#E2DDD5] bg-[#FAF8F5] flex items-center justify-between gap-3 shrink-0">
+            <header className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#E2DDD5] bg-[#FAF8F5] flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="h-9 w-9 border border-[#1C1917] bg-[#1C1917] text-[#FAF8F5] flex items-center justify-center shrink-0">
                   <Bot className="h-4 w-4 stroke-[1.75]" />
@@ -318,7 +318,7 @@ export function InventoryAgentDrawer({
                   onClick={handleResetChat}
                   title="New conversation"
                   aria-label="Reset conversation"
-                  className="h-8 w-8 border border-[#E2DDD5] bg-[#F3F0EA] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] flex items-center justify-center cursor-pointer transition-colors"
+                  className="h-9 w-9 sm:h-8 sm:w-8 border border-[#E2DDD5] bg-[#F3F0EA] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] flex items-center justify-center cursor-pointer transition-colors touch-manipulation"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -326,7 +326,7 @@ export function InventoryAgentDrawer({
                   type="button"
                   onClick={onClose}
                   aria-label="Close AI Assistant"
-                  className="h-8 w-8 border border-[#E2DDD5] bg-[#F3F0EA] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] flex items-center justify-center cursor-pointer transition-colors"
+                  className="h-9 w-9 sm:h-8 sm:w-8 border border-[#E2DDD5] bg-[#F3F0EA] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] flex items-center justify-center cursor-pointer transition-colors touch-manipulation"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -334,7 +334,7 @@ export function InventoryAgentDrawer({
             </header>
 
             {/* Quick Suggestion Chips */}
-            <div className="px-4 py-2.5 border-b border-[#E2DDD5] bg-[#F3F0EA] flex items-center gap-1.5 overflow-x-auto shrink-0">
+            <div className="px-4 py-2.5 border-b border-[#E2DDD5] bg-[#F3F0EA] flex items-center gap-1.5 overflow-x-auto touch-pan-x shrink-0">
               <Sparkles className="h-3.5 w-3.5 text-[#78716C] shrink-0 mr-0.5" />
               {STARTER_PROMPTS.map((prompt) => (
                 <button
@@ -342,7 +342,7 @@ export function InventoryAgentDrawer({
                   type="button"
                   disabled={isThinking}
                   onClick={() => sendMessage(prompt)}
-                  className="px-2.5 py-1 border border-[#E2DDD5] bg-[#FAF8F5] hover:border-[#1C1917] text-[11px] text-[#1C1917] whitespace-nowrap cursor-pointer transition-colors shrink-0 disabled:opacity-50"
+                  className="px-2.5 py-1.5 sm:py-1 border border-[#E2DDD5] bg-[#FAF8F5] hover:border-[#1C1917] text-[11px] text-[#1C1917] whitespace-nowrap cursor-pointer transition-colors shrink-0 disabled:opacity-50 touch-manipulation"
                 >
                   {prompt}
                 </button>
@@ -350,7 +350,7 @@ export function InventoryAgentDrawer({
             </div>
 
             {/* Chat Transcript */}
-            <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 space-y-4 bg-[#F3F0EA]">
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain px-3.5 sm:px-4 py-4 space-y-4 bg-[#F3F0EA]">
               {messages.map((msg) => {
                 const isUser = msg.role === 'user';
                 return (
@@ -365,13 +365,13 @@ export function InventoryAgentDrawer({
                     </span>
 
                     <div
-                      className={`max-w-[92%] border p-3.5 text-xs leading-relaxed ${
+                      className={`max-w-[94%] sm:max-w-[92%] border p-3.5 text-[13px] sm:text-xs leading-relaxed break-words ${
                         isUser
                           ? 'bg-[#1C1917] text-[#FAF8F5] border-[#1C1917]'
                           : 'bg-[#FAF8F5] text-[#1C1917] border-[#E2DDD5]'
                       }`}
                     >
-                      <p className="whitespace-pre-wrap">{msg.content}</p>
+                      <p className="whitespace-pre-wrap break-words">{msg.content}</p>
 
                       {/* Key Insight Metrics */}
                       {msg.highlights && msg.highlights.length > 0 && (
@@ -474,14 +474,14 @@ export function InventoryAgentDrawer({
                               <button
                                 type="button"
                                 onClick={() => handleDismissActions(msg.id)}
-                                className="px-2.5 py-1 border border-[#D8D2C8] bg-[#FAF8F5] text-[11px] text-[#78716C] hover:text-[#1C1917] hover:border-[#1C1917] cursor-pointer"
+                                className="px-3 py-1.5 sm:px-2.5 sm:py-1 border border-[#D8D2C8] bg-[#FAF8F5] text-[11px] text-[#78716C] hover:text-[#1C1917] hover:border-[#1C1917] cursor-pointer touch-manipulation"
                               >
                                 Dismiss
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleConfirmActions(msg.id)}
-                                className="px-3 py-1 border border-[#C84B31] bg-[#C84B31] text-[#FAF8F5] text-[11px] font-medium hover:opacity-90 cursor-pointer"
+                                className="px-3.5 py-1.5 sm:px-3 sm:py-1 border border-[#C84B31] bg-[#C84B31] text-[#FAF8F5] text-[11px] font-medium hover:opacity-90 cursor-pointer touch-manipulation"
                               >
                                 Apply Changes
                               </button>
@@ -520,6 +520,7 @@ export function InventoryAgentDrawer({
                 e.preventDefault();
                 sendMessage(input);
               }}
+              style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' }}
               className="p-3.5 border-t border-[#E2DDD5] bg-[#FAF8F5] shrink-0 space-y-2"
             >
               <div className="flex items-center gap-2">
@@ -529,8 +530,8 @@ export function InventoryAgentDrawer({
                   maxLength={1000}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask stock, valuation, or type command..."
-                  className="flex-1 min-w-0 px-3 py-2 bg-[#F3F0EA] border border-[#E2DDD5] text-xs text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#1C1917]"
+                  placeholder="Ask stock, valuation, or command..."
+                  className="flex-1 min-w-0 h-10 sm:h-9 px-3 bg-[#F3F0EA] border border-[#E2DDD5] text-base sm:text-xs text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#1C1917]"
                 />
 
                 {hasSpeechRecognition && (
@@ -539,7 +540,7 @@ export function InventoryAgentDrawer({
                     onClick={toggleDictation}
                     aria-label={isDictating ? 'Stop voice dictation' : 'Dictate message'}
                     title={isDictating ? 'Stop dictation' : 'Speak message'}
-                    className={`h-9 w-9 border flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                    className={`h-10 w-10 sm:h-9 sm:w-9 border flex items-center justify-center cursor-pointer transition-colors shrink-0 touch-manipulation ${
                       isDictating
                         ? 'border-[#C84B31] bg-[#C84B31] text-[#FAF8F5]'
                         : 'border-[#E2DDD5] bg-[#FAF8F5] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917]'
@@ -553,7 +554,7 @@ export function InventoryAgentDrawer({
                   type="submit"
                   disabled={!input.trim() || isThinking}
                   aria-label="Send message"
-                  className="h-9 px-3.5 border border-[#1C1917] bg-[#1C1917] text-[#FAF8F5] hover:bg-[#322d2a] disabled:opacity-40 flex items-center gap-1.5 text-xs font-medium cursor-pointer transition-colors shrink-0"
+                  className="h-10 sm:h-9 px-4 sm:px-3.5 border border-[#1C1917] bg-[#1C1917] text-[#FAF8F5] hover:bg-[#322d2a] disabled:opacity-40 flex items-center gap-1.5 text-xs font-medium cursor-pointer transition-colors shrink-0 touch-manipulation"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>Ask</span>

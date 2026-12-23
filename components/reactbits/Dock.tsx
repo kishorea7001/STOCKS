@@ -23,7 +23,7 @@ export function Dock({ items, className = '' }: DockProps) {
     <nav
       aria-label="Quick Dock Navigation"
       style={{ boxShadow: '4px 4px 0px #DFD9CE' }}
-      className={`pointer-events-auto inline-flex items-end gap-1.5 sm:gap-2 border border-[#D8D2C8] bg-[#FAF8F5] px-2 py-1.5 ${className}`}
+      className={`pointer-events-auto inline-flex max-w-full overflow-x-auto touch-pan-x items-end gap-1.5 sm:gap-2 border border-[#D8D2C8] bg-[#FAF8F5] px-2 py-1.5 ${className}`}
     >
       {items.map((item, idx) => {
         const dist = hoveredIdx === null ? 99 : Math.abs(hoveredIdx - idx);
@@ -43,7 +43,7 @@ export function Dock({ items, className = '' }: DockProps) {
               onMouseLeave={() => setHoveredIdx(null)}
               aria-label={item.label}
               style={{ transform: `translateY(${translateY}px)` }}
-              className={`relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center border transition-all duration-150 cursor-pointer ${
+              className={`relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center border transition-all duration-150 cursor-pointer touch-manipulation shrink-0 ${
                 item.active
                   ? 'bg-[#1C1917] text-[#FAF8F5] border-[#1C1917]'
                   : 'bg-[#F3F0EA] text-[#78716C] border-[#E2DDD5] hover:border-[#1C1917] hover:text-[#1C1917]'

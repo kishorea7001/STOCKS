@@ -711,7 +711,7 @@ export function ProductsView({
                   placeholder="e.g. Green Cardamom, Almonds"
                   value={newProductName}
                   onChange={(e) => setNewProductName(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-sm text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#1C1917]"
+                  className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-base sm:text-sm text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#1C1917]"
                 />
               </div>
 
@@ -771,7 +771,7 @@ export function ProductsView({
                     step="any"
                     value={newProductStock}
                     onChange={(e) => setNewProductStock(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-sm font-mono tabular-nums text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                    className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-base sm:text-sm font-mono tabular-nums text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
                   />
                 </div>
 
@@ -785,7 +785,7 @@ export function ProductsView({
                     step="any"
                     value={newProductPrice}
                     onChange={(e) => setNewProductPrice(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-sm font-mono tabular-nums text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                    className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-base sm:text-sm font-mono tabular-nums text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
                   />
                 </div>
               </div>
@@ -864,7 +864,7 @@ export function ProductsView({
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-sm text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                  className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-base sm:text-sm text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
                 />
               </div>
 
@@ -924,7 +924,7 @@ export function ProductsView({
                     step="any"
                     value={editStock}
                     onChange={(e) => setEditStock(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-sm font-mono tabular-nums text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                    className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-base sm:text-sm font-mono tabular-nums text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
                   />
                 </div>
 
@@ -938,7 +938,7 @@ export function ProductsView({
                     step="any"
                     value={editPrice}
                     onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-sm font-mono tabular-nums text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                    className="w-full px-3 py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-base sm:text-sm font-mono tabular-nums text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
                   />
                 </div>
               </div>

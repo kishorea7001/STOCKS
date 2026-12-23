@@ -496,6 +496,7 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
         <SlideIndicator
           activeIndex={activeSlideIndex}
           onSelect={jumpToSlide}
+          onOpenAgent={() => setIsAgentOpen(true)}
           slides={[
             { id: SLIDE_IDS[0], code: '01', label: 'All Inventory', count: items.length },
             {
@@ -583,13 +584,13 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
           onApplyActions={handleApplyAgentActions}
         />
 
-        {/* Fixed Warm Paper Quick-Launch Agent Pill (accessible across all 3 slides) */}
+        {/* Fixed Warm Paper Quick-Launch Agent Pill (desktop/tablet; mobile uses integrated SlideIndicator AI button) */}
         <button
           type="button"
           onClick={() => setIsAgentOpen(true)}
           aria-label="Open AI Stock Assistant"
           style={{ boxShadow: '3px 3px 0px #DFD9CE' }}
-          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 px-3.5 py-2 border border-[#1C1917] bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#1C1917] flex items-center gap-2 text-xs font-medium cursor-pointer transition-colors"
+          className="hidden sm:flex fixed bottom-6 right-6 z-40 px-3.5 py-2 border border-[#1C1917] bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#1C1917] items-center gap-2 text-xs font-medium cursor-pointer transition-colors"
         >
           <Bot className="h-4 w-4 stroke-[1.75]" />
           <span className="font-mono uppercase tracking-[0.06em] text-[11px]">Ask AI</span>

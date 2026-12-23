@@ -239,12 +239,12 @@ export function AllInventorySlide({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search item name or supplier..."
-            className="w-full pl-9 pr-3 py-1.5 bg-[#F3F0EA] border border-[#E2DDD5] text-xs text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#1C1917]"
+            className="w-full pl-9 pr-3 py-1.5 bg-[#F3F0EA] border border-[#E2DDD5] text-base sm:text-xs text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#1C1917]"
           />
         </div>
 
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 min-w-0">
-          <div className="flex items-center gap-1 overflow-x-auto pb-0.5 min-w-0">
+          <div className="flex items-center gap-1 overflow-x-auto touch-pan-x pb-0.5 min-w-0">
             {categories.map((cat) => {
               const active = selectedCategory === cat;
               return (

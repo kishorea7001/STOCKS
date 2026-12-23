@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Bot } from 'lucide-react';
 
 export interface SlideIndicatorItem {
   id: string;
@@ -14,6 +15,7 @@ export interface SlideIndicatorProps {
   slides: SlideIndicatorItem[];
   activeIndex: number;
   onSelect: (index: number) => void;
+  onOpenAgent?: () => void;
 }
 
 /**
@@ -26,6 +28,7 @@ export function SlideIndicator({
   slides,
   activeIndex,
   onSelect,
+  onOpenAgent,
 }: SlideIndicatorProps) {
   return (
     <>
@@ -118,6 +121,17 @@ export function SlideIndicator({
               </button>
             );
           })}
+          {onOpenAgent && (
+            <button
+              type="button"
+              onClick={onOpenAgent}
+              aria-label="Open AI Stock Assistant"
+              className="ml-0.5 pl-2.5 pr-2.5 py-1.5 border-l border-[#E2DDD5] bg-[#EFECE6] text-[#1C1917] active:bg-[#1C1917] active:text-[#FAF8F5] font-mono text-[10px] uppercase tracking-[0.08em] flex items-center gap-1 cursor-pointer transition-colors touch-manipulation shrink-0"
+            >
+              <Bot className="h-3.5 w-3.5 stroke-[1.75]" />
+              <span>AI</span>
+            </button>
+          )}
         </div>
       </nav>
     </>
