@@ -13,6 +13,7 @@ import {
   ArrowUpRight,
   LogOut,
   Layers,
+  Bot,
 } from 'lucide-react';
 
 export type NavItemKey =
@@ -36,6 +37,7 @@ export interface SidebarProps {
   alertsCount?: number;
   isListening?: boolean;
   onOpenVoice?: () => void;
+  onOpenAgent?: () => void;
   userEmail?: string;
   onSignOut?: () => void;
   className?: string;
@@ -47,6 +49,7 @@ export function Sidebar({
   alertsCount,
   isListening = false,
   onOpenVoice,
+  onOpenAgent,
   userEmail,
   onSignOut,
   className = '',
@@ -149,10 +152,24 @@ export function Sidebar({
           })}
         </nav>
 
-        {/* Direct Link to 3D Tactile Card Stack */}
+        {/* AI Stock Agent & 3D Tactile Card Stack */}
+        {onOpenAgent && (
+          <button
+            type="button"
+            onClick={onOpenAgent}
+            className="mt-4 w-full flex items-center justify-between px-3 py-2 border border-[#1C1917] bg-[#1C1917] hover:bg-[#322d2a] text-xs font-medium text-[#FAF8F5] transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Bot className="h-3.5 w-3.5" />
+              <span>AI Stock Agent</span>
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-[#EFECE6]" />
+          </button>
+        )}
+
         <Link
           href="/tactile"
-          className="mt-4 w-full flex items-center justify-between px-3 py-2 border border-[#D8D2C8] bg-[#EFECE6] hover:border-[#1C1917] text-xs font-medium text-[#1C1917] transition-colors"
+          className="mt-2 w-full flex items-center justify-between px-3 py-2 border border-[#D8D2C8] bg-[#EFECE6] hover:border-[#1C1917] text-xs font-medium text-[#1C1917] transition-colors"
         >
           <span className="inline-flex items-center gap-2">
             <Layers className="h-3.5 w-3.5" />

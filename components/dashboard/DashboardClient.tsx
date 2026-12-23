@@ -13,6 +13,8 @@ import { SettingsView } from '@/components/views/SettingsView';
 import { AboutView } from '@/components/views/AboutView';
 import { VoiceCommandModal } from '@/components/voice/VoiceCommandModal';
 import { InvoiceWaybillModal } from '@/components/invoice/InvoiceWaybillModal';
+import { InventoryAgentDrawer } from '@/components/agent/InventoryAgentDrawer';
+import { AgentProposedAction } from '@/lib/agent-types';
 import { InvoiceDocumentType, InvoiceLineItem } from '@/lib/invoice-waybill';
 import { AnimatedListItem } from '@/components/reactbits/AnimatedList';
 import {
@@ -176,6 +178,7 @@ export default function TalkStockApp() {
   const [isListening, setIsListening] = useState(false);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [isInvoiceOpen, setIsInvoiceOpen] = useState(false);
+  const [isAgentOpen, setIsAgentOpen] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [speechFeedback, setSpeechFeedback] = useState<string | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
@@ -255,6 +258,84 @@ export default function TalkStockApp() {
         unitPrice: p.pricePerUnit,
       })),
     [products]
+  );
+
+  const agentCatalog = useMemo(
+    () =>
+      products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        stockCount: p.currentStock,
+        reorderThreshold: 20,
+        unitPrice: p.pricePerUnit,
+        unit: p.unit,
+      })),
+    [products]
+  );
+
+  const handleApplyAgentActions = useCallback(
+    async (actions: AgentProposedAction[]) => {
+      try {
+        const stockChanges = actions
+          .filter(
+            (a): a is Extract<AgentProposedAction, { type: 'ADJUST_STOCK' }> =>
+              a.type === 'ADJUST_STOCK'
+          )
+          .map((a) => ({
+            productId: a.productId,
+            action: a.direction,
+            quantity: a.quantity,
+          }));
+
+        if (stockChanges.length > 0) {
+          const updatedList = await confirmInventoryBatch(
+            'Applied via TalkStock AI Agent',
+            stockChanges
+          );
+          snapshotVersionRef.current += 1;
+          setProducts(updatedList);
+          pushActivity('AI Agent Batch', `${stockChanges.length} updated`, 'success');
+        }
+
+        for (const act of actions) {
+          if (act.type === 'EDIT_ITEM') {
+            const updated = await updateInventoryProduct(act.productId, {
+              ...(act.newName ? { name: act.newName } : {}),
+              ...(act.newCategory ? { category: act.newCategory } : {}),
+              ...(act.newPrice !== undefined ? { pricePerUnit: act.newPrice } : {}),
+              rawTranscript: 'Updated via TalkStock AI Agent.',
+            });
+            snapshotVersionRef.current += 1;
+            setProducts((prev) => prev.map((item) => (item.id === act.productId ? updated : item)));
+            pushActivity(`AI Edited ${updated.name}`, `${updated.currentStock} ${updated.unit}`, 'info');
+          } else if (act.type === 'CREATE_ITEM') {
+            const created = await createInventoryProduct({
+              name: act.name,
+              category: act.category,
+              currentStock: act.stockCount,
+              unit: act.unit || 'units',
+              pricePerUnit: act.unitPrice,
+            });
+            snapshotVersionRef.current += 1;
+            setProducts((prev) => [created, ...prev]);
+            pushActivity(`AI Created ${created.name}`, `${created.currentStock} ${created.unit}`, 'success');
+          }
+        }
+
+        showToast(
+          `Applied ${actions.length} AI agent change${actions.length === 1 ? '' : 's'}.`,
+          'success'
+        );
+      } catch (error: unknown) {
+        if (error instanceof UnauthorizedError) {
+          handleAuthRedirect();
+          return;
+        }
+        throw error;
+      }
+    },
+    [pushActivity, showToast, handleAuthRedirect]
   );
 
   const handleSignOut = useCallback(async () => {
@@ -857,6 +938,7 @@ export default function TalkStockApp() {
       alertsCount={lowStockCount}
       isListening={isListening}
       onOpenVoice={() => handleToggleVoice(true)}
+      onOpenAgent={() => setIsAgentOpen(true)}
       userEmail={userEmail}
       onSignOut={handleSignOut}
     >
@@ -1007,6 +1089,14 @@ export default function TalkStockApp() {
         onClose={() => setIsInvoiceOpen(false)}
         catalog={invoiceCatalog}
         onDeductStock={handleDeductForInvoice}
+      />
+
+      <InventoryAgentDrawer
+        isOpen={isAgentOpen}
+        onClose={() => setIsAgentOpen(false)}
+        catalog={agentCatalog}
+        useServerApi
+        onApplyActions={handleApplyAgentActions}
       />
     </AppLayout>
   );

@@ -210,6 +210,45 @@ export const MAX_AUDIO_BYTES = 5 * 1024 * 1024; // 5 MB
 export const MIN_AUDIO_BYTES = 400;
 export const MAX_TEXT_COMMAND_CHARS = 1000;
 
+export const agentRequestSchema = z
+  .object({
+    message: z
+      .string()
+      .trim()
+      .min(1, 'Message is required.')
+      .max(MAX_TEXT_COMMAND_CHARS, `Message must be ${MAX_TEXT_COMMAND_CHARS} characters or fewer.`),
+    history: z
+      .array(
+        z
+          .object({
+            role: z.enum(['user', 'assistant']),
+            content: z.string().trim().min(1).max(1000),
+          })
+          .strict()
+      )
+      .max(12)
+      .optional()
+      .default([]),
+    catalog: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(100),
+            name: z.string().trim().min(1).max(120),
+            category: z.string().trim().min(1).max(60),
+            stockCount: z.number().finite().min(0).max(1_000_000),
+            reorderThreshold: z.number().finite().min(0).max(1_000_000),
+            unitPrice: z.number().finite().min(0).max(1_000_000),
+            unit: z.string().trim().max(30).optional(),
+            supplier: z.string().trim().max(120).optional(),
+          })
+          .strict()
+      )
+      .max(200)
+      .optional(),
+  })
+  .strict();
+
 const STRICT_BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
 
 export function isValidBase64(value: string): boolean {

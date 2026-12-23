@@ -20,7 +20,10 @@ import { AllInventorySlide } from './AllInventorySlide';
 import { LowStockSlide } from './LowStockSlide';
 import { ActivityLogSlide } from './ActivityLogSlide';
 import { ItemDetailPanel } from './ItemDetailPanel';
+import { Bot } from 'lucide-react';
 import { InvoiceWaybillModal } from '@/components/invoice/InvoiceWaybillModal';
+import { InventoryAgentDrawer } from '@/components/agent/InventoryAgentDrawer';
+import { AgentProposedAction } from '@/lib/agent-types';
 import { InvoiceDocumentType, InvoiceLineItem } from '@/lib/invoice-waybill';
 
 const SLIDE_IDS = ['slide-all', 'slide-low-stock', 'slide-activity'] as const;
@@ -41,6 +44,7 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isInvoiceOpen, setIsInvoiceOpen] = useState(false);
+  const [isAgentOpen, setIsAgentOpen] = useState(false);
 
   // Hydrate from localStorage strictly on client to avoid SSR mismatch
   useEffect(() => {
@@ -373,6 +377,108 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
     [activityLog]
   );
 
+  const agentCatalog = useMemo(
+    () =>
+      items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        category: item.category,
+        stockCount: item.stockCount,
+        reorderThreshold: item.reorderThreshold,
+        unitPrice: item.unitPrice,
+        unit: 'units',
+        supplier: item.supplier,
+      })),
+    [items]
+  );
+
+  const handleApplyAgentActions = useCallback(
+    (actions: AgentProposedAction[]) => {
+      if (actions.length === 0) return;
+
+      const now = new Date().toISOString();
+      const newLogs: ActivityEntry[] = [];
+      let nextItems = [...items];
+
+      for (const act of actions) {
+        if (act.type === 'ADJUST_STOCK') {
+          const target = nextItems.find((i) => i.id === act.productId);
+          if (!target) continue;
+          const signedDelta = act.direction === 'SALE' ? -act.quantity : act.quantity;
+          const nextCount = Math.max(0, Number((target.stockCount + signedDelta).toFixed(3)));
+          const appliedDelta = Number((nextCount - target.stockCount).toFixed(3));
+          if (appliedDelta === 0) continue;
+
+          nextItems = nextItems.map((i) =>
+            i.id === target.id ? { ...i, stockCount: nextCount, lastUpdated: now } : i
+          );
+          newLogs.push({
+            id: `log-agent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            itemId: target.id,
+            itemName: target.name,
+            type: act.direction === 'RESTOCK' ? 'RESTOCK' : 'ADJUST',
+            delta: appliedDelta,
+            previousCount: target.stockCount,
+            nextCount,
+            note: `Applied via AI Stock Agent (${appliedDelta > 0 ? `+${appliedDelta}` : appliedDelta}).`,
+            timestamp: now,
+          });
+        } else if (act.type === 'EDIT_ITEM') {
+          const target = nextItems.find((i) => i.id === act.productId);
+          if (!target) continue;
+          const updated: TactileInventoryItem = {
+            ...target,
+            name: act.newName ?? target.name,
+            unitPrice: act.newPrice ?? target.unitPrice,
+            reorderThreshold: act.newThreshold ?? target.reorderThreshold,
+            category: act.newCategory ?? target.category,
+            lastUpdated: now,
+          };
+          nextItems = nextItems.map((i) => (i.id === target.id ? updated : i));
+          newLogs.push({
+            id: `log-agent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            itemId: target.id,
+            itemName: updated.name,
+            type: 'EDIT',
+            previousCount: target.stockCount,
+            nextCount: updated.stockCount,
+            note: 'Updated item details via AI Stock Agent.',
+            timestamp: now,
+          });
+        } else if (act.type === 'CREATE_ITEM') {
+          const created: TactileInventoryItem = {
+            id: `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: act.name,
+            category: act.category,
+            stockCount: act.stockCount,
+            reorderThreshold: act.reorderThreshold ?? 10,
+            unitPrice: act.unitPrice,
+            supplier: act.supplier ?? 'Direct Vendor',
+            lastUpdated: now,
+          };
+          nextItems = [created, ...nextItems];
+          newLogs.push({
+            id: `log-agent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            itemId: created.id,
+            itemName: created.name,
+            type: 'CREATE',
+            delta: created.stockCount,
+            previousCount: 0,
+            nextCount: created.stockCount,
+            note: `Created new card via AI Stock Agent (${created.supplier}).`,
+            timestamp: now,
+          });
+        }
+      }
+
+      setItems(nextItems);
+      if (newLogs.length > 0) {
+        setActivityLog((prev) => [...newLogs, ...prev].slice(0, 200));
+      }
+    },
+    [items]
+  );
+
   const lowStockCount = items.filter((item) => item.stockCount <= item.reorderThreshold).length;
   const selectedItem = selectedItemId
     ? items.find((item) => item.id === selectedItemId) ?? null
@@ -417,6 +523,7 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
               onCreate={handleCreate}
               onDelete={handleDelete}
               onJumpNext={() => jumpToSlide(1)}
+              onOpenAgent={() => setIsAgentOpen(true)}
               onSignOut={onSignOut ?? handleDefaultSignOut}
               userLabel={userLabel}
             />
@@ -467,6 +574,26 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
           recentDispatches={recentDispatches}
           onDeductStock={handleDeductForInvoice}
         />
+
+        <InventoryAgentDrawer
+          isOpen={isAgentOpen}
+          onClose={() => setIsAgentOpen(false)}
+          catalog={agentCatalog}
+          useServerApi={userLabel !== 'Demo Shopkeeper'}
+          onApplyActions={handleApplyAgentActions}
+        />
+
+        {/* Fixed Warm Paper Quick-Launch Agent Pill (accessible across all 3 slides) */}
+        <button
+          type="button"
+          onClick={() => setIsAgentOpen(true)}
+          aria-label="Open AI Stock Assistant"
+          style={{ boxShadow: '3px 3px 0px #DFD9CE' }}
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 px-3.5 py-2 border border-[#1C1917] bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#1C1917] flex items-center gap-2 text-xs font-medium cursor-pointer transition-colors"
+        >
+          <Bot className="h-4 w-4 stroke-[1.75]" />
+          <span className="font-mono uppercase tracking-[0.06em] text-[11px]">Ask AI</span>
+        </button>
       </div>
     </MotionConfig>
   );

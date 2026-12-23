@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Search, Plus, X, ArrowDown, LayoutGrid, Layers, LogOut } from 'lucide-react';
+import { Search, Plus, X, ArrowDown, LayoutGrid, Layers, LogOut, Bot } from 'lucide-react';
 import {
   TactileInventoryItem,
   TACTILE_CATEGORIES,
@@ -27,6 +27,7 @@ export interface AllInventorySlideProps {
   ) => void;
   onDelete: (itemId: string) => void;
   onJumpNext: () => void;
+  onOpenAgent?: () => void;
   onSignOut?: () => void;
   userLabel?: string;
 }
@@ -39,6 +40,7 @@ export function AllInventorySlide({
   onCreate,
   onDelete,
   onJumpNext,
+  onOpenAgent,
   onSignOut,
   userLabel,
 }: AllInventorySlideProps) {
@@ -189,6 +191,17 @@ export function AllInventorySlide({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenAgent && (
+              <button
+                type="button"
+                onClick={onOpenAgent}
+                className="px-3 py-1.5 sm:py-2 border border-[#D8D2C8] bg-[#FAF8F5] text-[#1C1917] hover:border-[#1C1917] text-xs font-medium tracking-[0.03em] flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+              >
+                <Bot className="h-3.5 w-3.5 stroke-[1.75]" />
+                <span>AI Agent</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {

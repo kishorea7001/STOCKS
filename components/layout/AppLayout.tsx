@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { WindowBar } from './WindowBar';
 import { Sidebar, NavItemKey } from './Sidebar';
-import { X, Menu, Home, Box, Gift, Bell, Settings, Mic } from 'lucide-react';
+import { X, Menu, Home, Box, Gift, Bell, Settings, Mic, Bot } from 'lucide-react';
 import { Dock } from '../reactbits/Dock';
 
 export interface AppLayoutProps {
@@ -13,6 +13,7 @@ export interface AppLayoutProps {
   alertsCount?: number;
   isListening?: boolean;
   onOpenVoice?: () => void;
+  onOpenAgent?: () => void;
   userEmail?: string;
   onSignOut?: () => void;
   className?: string;
@@ -25,6 +26,7 @@ export function AppLayout({
   alertsCount,
   isListening = false,
   onOpenVoice,
+  onOpenAgent,
   userEmail,
   onSignOut,
   className = '',
@@ -61,9 +63,22 @@ export function AppLayout({
             </span>
           </div>
         </div>
-        <div className="inline-flex items-center gap-1.5 border border-[#E2DDD5] bg-[#F3F0EA] px-2.5 py-1 text-[10px] font-mono tabular-nums tracking-[0.08em] uppercase text-[#78716C]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#1C1917]" />
-          <span>LIVE</span>
+        <div className="flex items-center gap-2">
+          {onOpenAgent && (
+            <button
+              type="button"
+              onClick={onOpenAgent}
+              aria-label="Open AI Stock Agent"
+              className="inline-flex items-center gap-1.5 border border-[#1C1917] bg-[#1C1917] text-[#FAF8F5] px-2.5 py-1 text-[10px] font-mono tracking-[0.08em] uppercase cursor-pointer"
+            >
+              <Bot className="h-3.5 w-3.5" />
+              <span>AI</span>
+            </button>
+          )}
+          <div className="inline-flex items-center gap-1.5 border border-[#E2DDD5] bg-[#F3F0EA] px-2.5 py-1 text-[10px] font-mono tabular-nums tracking-[0.08em] uppercase text-[#78716C]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#1C1917]" />
+            <span>LIVE</span>
+          </div>
         </div>
       </div>
 
@@ -77,6 +92,7 @@ export function AppLayout({
             alertsCount={alertsCount}
             isListening={isListening}
             onOpenVoice={onOpenVoice}
+            onOpenAgent={onOpenAgent}
             userEmail={userEmail}
             onSignOut={onSignOut}
           />
@@ -108,6 +124,10 @@ export function AppLayout({
                 alertsCount={alertsCount}
                 isListening={isListening}
                 onOpenVoice={onOpenVoice}
+                onOpenAgent={() => {
+                  setMobileMenuOpen(false);
+                  onOpenAgent?.();
+                }}
                 userEmail={userEmail}
                 onSignOut={onSignOut}
               />
@@ -157,6 +177,17 @@ export function AppLayout({
                   active: isListening,
                   onClick: () => onOpenVoice?.(),
                 },
+                ...(onOpenAgent
+                  ? [
+                      {
+                        key: 'agent',
+                        label: 'AI Agent',
+                        icon: <Bot className="h-4 w-4 sm:h-5 sm:w-5" />,
+                        active: false,
+                        onClick: () => onOpenAgent(),
+                      },
+                    ]
+                  : []),
                 {
                   key: 'alerts',
                   label: 'Alerts',

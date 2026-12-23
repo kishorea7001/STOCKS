@@ -357,6 +357,9 @@
   .right-3\.5 {
     right: calc(var(--spacing) * 3.5);
   }
+  .right-4 {
+    right: calc(var(--spacing) * 4);
+  }
   .right-6 {
     right: calc(var(--spacing) * 6);
   }
@@ -401,6 +404,9 @@
   }
   .z-\[75\] {
     z-index: 75;
+  }
+  .z-\[85\] {
+    z-index: 85;
   }
   .col-span-1 {
     grid-column: span 1 / span 1;
@@ -464,6 +470,9 @@
   }
   .mt-6 {
     margin-top: calc(var(--spacing) * 6);
+  }
+  .mr-0\.5 {
+    margin-right: calc(var(--spacing) * 0.5);
   }
   .mb-0\.5 {
     margin-bottom: calc(var(--spacing) * 0.5);
@@ -744,6 +753,9 @@
   .max-w-7xl {
     max-width: var(--container-7xl);
   }
+  .max-w-\[92\%\] {
+    max-width: 92%;
+  }
   .max-w-\[230px\] {
     max-width: 230px;
   }
@@ -752,6 +764,9 @@
   }
   .max-w-\[420px\] {
     max-width: 420px;
+  }
+  .max-w-\[440px\] {
+    max-width: 440px;
   }
   .max-w-\[1220px\] {
     max-width: 1220px;
@@ -1158,6 +1173,10 @@
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 2px;
   }
+  .border-l {
+    border-left-style: var(--tw-border-style);
+    border-left-width: 1px;
+  }
   .border-l-0 {
     border-left-style: var(--tw-border-style);
     border-left-width: 0px;
@@ -1416,6 +1435,9 @@
   }
   .p-1 {
     padding: var(--spacing);
+  }
+  .p-2 {
+    padding: calc(var(--spacing) * 2);
   }
   .p-2\.5 {
     padding: calc(var(--spacing) * 2.5);
@@ -1825,6 +1847,9 @@
   .whitespace-pre-line {
     white-space: pre-line;
   }
+  .whitespace-pre-wrap {
+    white-space: pre-wrap;
+  }
   .text-\[\#0a0a0a\] {
     color: #0a0a0a;
   }
@@ -1839,6 +1864,9 @@
   }
   .text-\[\#C84B31\] {
     color: #C84B31;
+  }
+  .text-\[\#EFECE6\] {
+    color: #EFECE6;
   }
   .text-\[\#FAF8F5\] {
     color: #FAF8F5;
@@ -2134,6 +2162,9 @@
   .placeholder\:text-neutral-500::placeholder {
     color: var(--color-neutral-500);
   }
+  .first\:pt-0:first-child {
+    padding-top: 0px;
+  }
   .last\:border-r-0:last-child {
     border-right-style: var(--tw-border-style);
     border-right-width: 0px;
@@ -2269,6 +2300,12 @@
     scale: var(--tw-scale-x) var(--tw-scale-y);
   }
   @media (width >= 40rem) {
+    .sm\:right-6 {
+      right: calc(var(--spacing) * 6);
+    }
+    .sm\:bottom-6 {
+      bottom: calc(var(--spacing) * 6);
+    }
     .sm\:left-6 {
       left: calc(var(--spacing) * 6);
     }
