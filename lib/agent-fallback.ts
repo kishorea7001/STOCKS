@@ -132,18 +132,57 @@ function isSameCalendarDay(isoDate: string, refDate: Date): boolean {
   );
 }
 
+function extractTargetItemPhrase(segment: string): string {
+  const cleaned = segment
+    .replace(/(?:price|rate|at|₹|rs\.?)\s*\d+(?:\.\d{1,2})?/gi, ' ')
+    .replace(
+      /\b\d+(?:\.\d{1,3})?\s*(?:units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?|boxes?|jars?)\s*(?:of\b)?/gi,
+      ' '
+    )
+    .replace(
+      /\b(?:order|ordered|purchase|buy|mangao|mangwa|restock|restocked|add|added|reduce|reduced|sell|sold)\s+\d+(?:\.\d{1,3})?(?!\s*(?:inch|inches|cm|mm|ml|g|kg|l|ltr|oz|pack)\b)\s*(?:of\b)?/gi,
+      ' '
+    )
+    .replace(
+      /\b(please|can you|order|ordered|purchase|buy|mangao|mangwa|restock|restocked|add|added|reduce|reduced|sell|sold|sale|becha|bech|diya|nikala|minus|plus|mark|aaya|kharida|jod|bhar|of|from|to|by)\b/gi,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return cleaned || segment.trim();
+}
+
 function findMatchingItems(
   fragment: string,
   catalog: AgentInventoryItem[]
 ): AgentInventoryItem[] {
   const lower = fragment.toLowerCase();
+  const targetPhrase = extractTargetItemPhrase(fragment).toLowerCase();
+  const queryNumbers: string[] = targetPhrase.match(/\b\d+(?:\.\d+)?\b/g) ?? [];
+  const queryDims: string[] =
+    targetPhrase.match(/\b\d+(?:\.\d+)?\s*(?:inch|inches|cm|mm|ml|kg|g|l|ltr|oz|pack)\b/gi) ??
+    [];
   const scored: Array<{ item: AgentInventoryItem; score: number }> = [];
 
   for (const item of catalog) {
     const itemLower = item.name.toLowerCase();
+    const itemNumbers: string[] = itemLower.match(/\b\d+(?:\.\d+)?\b/g) ?? [];
+
+    // Strict variant/dimension guard: e.g. "10 inch Masala roll" must NEVER match "6 inch Masala roll"
+    if (queryNumbers.length > 0 && itemNumbers.length > 0) {
+      const hasExactNumberMatch = queryNumbers.every((n) => itemNumbers.includes(n));
+      if (!hasExactNumberMatch) {
+        continue;
+      }
+    } else if (queryDims.length > 0 && itemNumbers.length === 0) {
+      // Query explicitly specifies a dimension (e.g. "10 inch Masala roll") whereas catalog item has none ("Masala roll")
+      continue;
+    }
+
     let score = 0;
 
-    if (lower.includes(itemLower)) {
+    if (lower.includes(itemLower) || targetPhrase.includes(itemLower)) {
       score += 10;
     }
 
@@ -153,7 +192,7 @@ function findMatchingItems(
       .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
 
     for (const token of tokens) {
-      if (lower.includes(token)) {
+      if (targetPhrase.includes(token)) {
         score += 2;
       }
     }
@@ -162,7 +201,7 @@ function findMatchingItems(
       const itemBelongs = synGroup.terms.some((t) => itemLower.includes(t));
       if (
         itemBelongs &&
-        synGroup.keywords.some((kw) => new RegExp(`\\b${kw}\\b`, 'i').test(lower))
+        synGroup.keywords.some((kw) => new RegExp(`\\b${kw}\\b`, 'i').test(targetPhrase))
       ) {
         score += 2;
       }
@@ -757,34 +796,27 @@ export function runLocalInventoryAgent(
       );
       const explicitPrice = explicitPriceMatch ? Number(explicitPriceMatch[1]) : null;
       const qtyUnitMatch = message.match(
-        /(\d+(?:\.\d{1,3})?)\s*(?:units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?)\b/i
+        /(\d+(?:\.\d{1,3})?)\s*(?:units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?|boxes?|jars?)\b/i
       );
       const requestedQty = qtyUnitMatch
         ? Number(qtyUnitMatch[1])
         : extractQuantityFromText(lower) ?? 5;
 
-      let cleanedTarget = message;
-      if (explicitPriceMatch) {
-        cleanedTarget = cleanedTarget.replace(explicitPriceMatch[0], ' ');
-      }
-      if (qtyUnitMatch) {
-        cleanedTarget = cleanedTarget.replace(qtyUnitMatch[0], ' ');
-      } else {
-        cleanedTarget = cleanedTarget.replace(/^\s*\D*\d+(?:\.\d{1,3})?\s+/, ' ');
-      }
-      cleanedTarget = cleanedTarget
-        .replace(
-          /\b(please|can you|order|ordered|purchase|buy|mangao|mangwa|restock|add|reduce|sell|sold|units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?|of|each|per\s*unit)\b/gi,
-          ' '
-        )
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 80);
+      const cleanedTarget = extractTargetItemPhrase(message).slice(0, 80);
+      const hasPositiveAddOrOrderVerb =
+        isExternalOrderPhrase ||
+        /\b(add|added|restock|restocked|create|new|aaya|kharida|jod|bhar|techamu|kalupu)\b/i.test(
+          lower
+        );
 
-      if (isExternalOrderPhrase && cleanedTarget.length >= 2) {
+      if (hasPositiveAddOrOrderVerb && cleanedTarget.length >= 2) {
+        const orderNotice = isExternalOrderPhrase
+          ? ' (and TalkStock cannot place automated external vendor orders directly)'
+          : '';
+
         if (explicitPrice === null) {
           return buildResult({
-            reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet (and TalkStock cannot place automated external vendor orders directly). To track these ${requestedQty} units in your ledger, what is the price per unit (in ₹) for "${cleanedTarget}" (${requestedQty} units)?`,
+            reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet${orderNotice}. To add these ${requestedQty} units as a new item, what is the price per unit (in ₹) for "${cleanedTarget}" (${requestedQty} units)?`,
             detectedIntent: 'QA',
             followUpSuggestions: [],
             proposedActions: [],
@@ -792,7 +824,7 @@ export function runLocalInventoryAgent(
         }
 
         return buildResult({
-          reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet (TalkStock updates ledger stock rather than placing external vendor orders). Approve below to add ${requestedQty} units at ${formatInr(explicitPrice)} each.`,
+          reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet${orderNotice}. Approve below to add ${requestedQty} units at ${formatInr(explicitPrice)} each.`,
           detectedIntent: 'STOCK_ACTION',
           followUpSuggestions: ['List all items & values', 'What items are low in stock?'],
           proposedActions: [
