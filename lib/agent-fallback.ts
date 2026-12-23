@@ -546,9 +546,9 @@ export function runLocalInventoryAgent(
     if (cleanName.length >= 2) {
       if (unitPrice === null) {
         return buildResult({
-          reply: `${greeting} what is the price per unit (in ₹) for "${cleanName}" (${stockCount} units)? Reply with the price and I'll set it before adding to ${profile.shopName}.`,
+          reply: `${greeting} what is the price per unit (in ₹) for "${cleanName}" (${stockCount} units)?`,
           detectedIntent: 'QA',
-          followUpSuggestions: ['₹25 per unit', '₹50 per unit', '₹100 per unit'],
+          followUpSuggestions: [],
           proposedActions: [],
         });
       }
@@ -786,7 +786,7 @@ export function runLocalInventoryAgent(
           return buildResult({
             reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet (and TalkStock cannot place automated external vendor orders directly). To track these ${requestedQty} units in your ledger, what is the price per unit (in ₹) for "${cleanedTarget}" (${requestedQty} units)?`,
             detectedIntent: 'QA',
-            followUpSuggestions: ['₹25 per unit', '₹50 per unit', '₹100 per unit'],
+            followUpSuggestions: [],
             proposedActions: [],
           });
         }
