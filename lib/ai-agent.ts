@@ -460,12 +460,16 @@ async function executeAgentTool(
  */
 export async function runServerInventoryAgent({
   message,
+  audioBuffer,
+  mimeType,
   history,
   catalog,
   recentTransactions = [],
   ownerId,
 }: {
-  message: string;
+  message?: string;
+  audioBuffer?: Buffer;
+  mimeType?: string;
   history: AgentChatTurn[];
   catalog: AgentInventoryItem[];
   recentTransactions?: CopilotTransactionSummary[];
@@ -475,13 +479,23 @@ export async function runServerInventoryAgent({
   const isKeyConfigured =
     apiKey && apiKey.trim().length > 0 && apiKey !== 'your-gemini-api-key-here';
 
+  const effectiveMessage = message?.trim() || 'Voice note recorded';
+
   if (!isKeyConfigured) {
-    return runLocalInventoryAgent(message, catalog, history, { recentTransactions });
+    if (audioBuffer && !message?.trim()) {
+      return {
+        reply:
+          'Audio transcription requires GEMINI_API_KEY on the server, or use browser voice dictation / type your inventory query.',
+        proposedActions: [],
+        mode: 'local',
+      };
+    }
+    return runLocalInventoryAgent(effectiveMessage, catalog, history, { recentTransactions });
   }
 
   const ai = new GoogleGenAI({ apiKey });
   const basePrompt = await loadSystemPrompt();
-  const safeMsg = message.replace(/<\/?user_message>/gi, '').slice(0, 1000);
+  const safeMsg = (message || '').replace(/<\/?user_message>/gi, '').slice(0, 1000);
 
   const ctx: ToolExecutionContext = {
     ownerId,
@@ -491,16 +505,37 @@ export async function runServerInventoryAgent({
     highlights: [],
   };
 
-  const buildInitialContents = (): Content[] => [
-    ...history.slice(-8).map((turn) => ({
-      role: turn.role === 'user' ? ('user' as const) : ('model' as const),
-      parts: [{ text: turn.content.replace(/<\/?user_message>/gi, '').slice(0, 800) }],
-    })),
-    {
-      role: 'user',
-      parts: [{ text: `<user_message>\n${safeMsg}\n</user_message>` }],
-    },
-  ];
+  const buildInitialContents = (): Content[] => {
+    const userParts: Part[] = [];
+    if (audioBuffer) {
+      userParts.push({
+        inlineData: {
+          data: audioBuffer.toString('base64'),
+          mimeType: mimeType || 'audio/webm',
+        },
+      });
+      userParts.push({
+        text: safeMsg
+          ? `Listen to the attached shopkeeper audio (which may be in Hindi, Telugu, Hinglish, Tenglish, or English) and also consider <user_message>\n${safeMsg}\n</user_message>. Use tools to inspect stock/transactions and answer or propose confirmed changes.`
+          : 'Listen carefully to the attached shopkeeper audio (Hindi, Telugu, Hinglish, Tenglish, or English), use tools to check inventory/transactions, and respond clearly in clean Markdown (or propose a confirmed stock change via propose_inventory_action).',
+      });
+    } else {
+      userParts.push({
+        text: `<user_message>\n${safeMsg}\n</user_message>`,
+      });
+    }
+
+    return [
+      ...history.slice(-8).map((turn) => ({
+        role: turn.role === 'user' ? ('user' as const) : ('model' as const),
+        parts: [{ text: turn.content.replace(/<\/?user_message>/gi, '').slice(0, 800) }],
+      })),
+      {
+        role: 'user',
+        parts: userParts,
+      },
+    ];
+  };
 
   const runWithModel = async (modelId: string): Promise<string | null> => {
     const contents = buildInitialContents();
@@ -581,11 +616,20 @@ export async function runServerInventoryAgent({
   }
 
   if (!finalReply) {
-    return runLocalInventoryAgent(message, catalog, history, { recentTransactions });
+    if (audioBuffer && !message?.trim()) {
+      return {
+        reply:
+          'Audio AI service is temporarily busy right now. Please try your voice note again in a moment or type your request.',
+        proposedActions: [],
+        mode: 'local',
+      };
+    }
+    return runLocalInventoryAgent(effectiveMessage, catalog, history, { recentTransactions });
   }
 
   return {
     reply: finalReply,
+    transcript: safeMsg || (audioBuffer ? 'Voice note processed' : undefined),
     highlights: ctx.highlights,
     proposedActions: ctx.proposedActions,
     mode: 'gemini',

@@ -197,6 +197,7 @@ export const llmOutputSchema = z.object({
 export const ALLOWED_AUDIO_MIME_TYPES = new Set([
   'audio/webm',
   'audio/ogg',
+  'audio/opus',
   'audio/wav',
   'audio/x-wav',
   'audio/mpeg',
@@ -204,6 +205,8 @@ export const ALLOWED_AUDIO_MIME_TYPES = new Set([
   'audio/mp4',
   'audio/m4a',
   'audio/x-m4a',
+  'audio/aac',
+  'audio/x-aac',
 ]);
 
 export const MAX_AUDIO_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -215,8 +218,11 @@ export const agentRequestSchema = z
     message: z
       .string()
       .trim()
-      .min(1, 'Message is required.')
-      .max(MAX_TEXT_COMMAND_CHARS, `Message must be ${MAX_TEXT_COMMAND_CHARS} characters or fewer.`),
+      .max(MAX_TEXT_COMMAND_CHARS, `Message must be ${MAX_TEXT_COMMAND_CHARS} characters or fewer.`)
+      .optional()
+      .default(''),
+    audioBase64: z.string().optional(),
+    mimeType: z.string().trim().max(80).optional(),
     history: z
       .array(
         z

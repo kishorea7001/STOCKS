@@ -1,8 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { runServerInventoryAgent } from '@/lib/ai-agent';
-import { AgentInventoryItem, CopilotTransactionSummary } from '@/lib/agent-types';
-import { agentRequestSchema, readJsonWithLimit } from '@/lib/validation';
+import {
+  AgentChatTurn,
+  AgentInventoryItem,
+  CopilotTransactionSummary,
+} from '@/lib/agent-types';
+import {
+  ALLOWED_AUDIO_MIME_TYPES,
+  MAX_AUDIO_BYTES,
+  MAX_TEXT_COMMAND_CHARS,
+  MIN_AUDIO_BYTES,
+  agentRequestSchema,
+  isValidBase64,
+  matchesAudioMagicBytes,
+  readRequestBodyWithLimit,
+} from '@/lib/validation';
 import {
   getClientIp,
   getSessionFromRequest,
@@ -13,11 +26,12 @@ import {
 } from '@/lib/security';
 import { checkRateLimitAsync, rateLimitResponse } from '@/lib/rate-limit';
 
+const MAX_AGENT_BODY_BYTES = Math.ceil((MAX_AUDIO_BYTES * 4) / 3) + 96_000;
+
 /**
  * POST /api/agent
- * Tool-calling AI Store Assistant endpoint (max 5 steps, per-tool timeouts, user-scoped).
- * - Strictly enforces same-origin verification (CSRF protection)
- * - Scopes all DB queries and tool execution to authenticated session.userId (or bounded Demo sandbox)
+ * Multimodal Tool-Calling AI Store Assistant endpoint (max 5 steps, per-tool timeouts, user-scoped).
+ * Supports text AND voice audio (`application/json` with `audioBase64` + `mimeType`, or `multipart/form-data` with `audio` File).
  */
 export async function POST(request: NextRequest) {
   if (!verifySameOrigin(request)) {
@@ -37,31 +51,151 @@ export async function POST(request: NextRequest) {
     const rl = await checkRateLimitAsync(rateKey, limit, 60_000);
     if (!rl.allowed) return rateLimitResponse(rl);
 
-    const bodyRead = await readJsonWithLimit(request, 65_536);
+    const contentTypeHeader = request.headers.get('content-type') || '';
+    const contentType = contentTypeHeader.toLowerCase();
+
+    const bodyRead = await readRequestBodyWithLimit(request, MAX_AGENT_BODY_BYTES);
     if (!bodyRead.ok) {
       return NextResponse.json(
         {
           success: false,
-          error: bodyRead.status === 413 ? 'Payload too large.' : 'Invalid JSON payload.',
+          error: 'Payload too large. Maximum audio size is 5 MB.',
         },
-        { status: bodyRead.status }
+        { status: 413 }
       );
     }
 
-    const parsed = agentRequestSchema.safeParse(bodyRead.data);
-    if (!parsed.success) {
+    let messageText = '';
+    let history: AgentChatTurn[] = [];
+    let audioBuffer: Buffer | undefined;
+    let normalizedMime: string | undefined;
+    let catalog: AgentInventoryItem[] = [];
+    let recentTransactions: CopilotTransactionSummary[] = [];
+
+    if (contentType.includes('multipart/form-data')) {
+      const boundedRequest = new Request(request.url, {
+        method: 'POST',
+        headers: { 'Content-Type': contentTypeHeader },
+        body: new Uint8Array(bodyRead.buffer),
+      });
+      const formData = await boundedRequest.formData();
+      const file = formData.get('audio');
+      const textVal = formData.get('text') ?? formData.get('message');
+      if (typeof textVal === 'string') {
+        messageText = textVal.trim().slice(0, MAX_TEXT_COMMAND_CHARS);
+      }
+
+      if (file instanceof File && file.size > 0) {
+        if (file.size < MIN_AUDIO_BYTES) {
+          return NextResponse.json(
+            { success: false, error: 'Audio recording is too short or invalid.' },
+            { status: 400 }
+          );
+        }
+        if (file.size > MAX_AUDIO_BYTES) {
+          return NextResponse.json(
+            { success: false, error: 'Audio file exceeds the 5 MB limit.' },
+            { status: 413 }
+          );
+        }
+        const mime = (file.type || '').split(';')[0].trim().toLowerCase();
+        if (!ALLOWED_AUDIO_MIME_TYPES.has(mime)) {
+          return NextResponse.json(
+            { success: false, error: 'Unsupported audio MIME type.' },
+            { status: 415 }
+          );
+        }
+        const buf = Buffer.from(await file.arrayBuffer());
+        if (!matchesAudioMagicBytes(buf)) {
+          return NextResponse.json(
+            { success: false, error: 'Invalid audio file signature.' },
+            { status: 400 }
+          );
+        }
+        audioBuffer = buf;
+        normalizedMime = mime;
+      }
+    } else if (contentType.includes('application/json')) {
+      let jsonBody: unknown;
+      try {
+        jsonBody = JSON.parse(bodyRead.buffer.toString('utf8'));
+      } catch {
+        return NextResponse.json(
+          { success: false, error: 'Invalid JSON payload.' },
+          { status: 400 }
+        );
+      }
+
+      const parsed = agentRequestSchema.safeParse(jsonBody);
+      if (!parsed.success) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: parsed.error.issues[0]?.message || 'Invalid chat request.',
+          },
+          { status: 400 }
+        );
+      }
+
+      messageText = parsed.data.message.trim();
+      history = parsed.data.history;
+      catalog = parsed.data.catalog ?? [];
+      recentTransactions = parsed.data.recentTransactions ?? [];
+
+      if (parsed.data.audioBase64 && parsed.data.audioBase64.trim().length > 0) {
+        const cleanBase64 = parsed.data.audioBase64.trim();
+        const maxBase64Chars = Math.ceil((MAX_AUDIO_BYTES * 4) / 3) + 16;
+        if (cleanBase64.length > maxBase64Chars) {
+          return NextResponse.json(
+            { success: false, error: 'Audio payload exceeds 5 MB limit.' },
+            { status: 413 }
+          );
+        }
+        if (!isValidBase64(cleanBase64)) {
+          return NextResponse.json(
+            { success: false, error: 'Malformed base64 audio payload.' },
+            { status: 400 }
+          );
+        }
+        const mime = (parsed.data.mimeType || '').split(';')[0].trim().toLowerCase();
+        if (!ALLOWED_AUDIO_MIME_TYPES.has(mime)) {
+          return NextResponse.json(
+            { success: false, error: 'Unsupported audio MIME type.' },
+            { status: 415 }
+          );
+        }
+        const buf = Buffer.from(cleanBase64, 'base64');
+        if (buf.length < MIN_AUDIO_BYTES) {
+          return NextResponse.json(
+            { success: false, error: 'Audio recording is too short or empty.' },
+            { status: 400 }
+          );
+        }
+        if (!matchesAudioMagicBytes(buf)) {
+          return NextResponse.json(
+            { success: false, error: 'Invalid audio file signature.' },
+            { status: 400 }
+          );
+        }
+        audioBuffer = buf;
+        normalizedMime = mime;
+      }
+    } else {
       return NextResponse.json(
         {
           success: false,
-          error: parsed.error.issues[0]?.message || 'Invalid chat request.',
+          error: 'Unsupported content type. Send application/json or multipart/form-data.',
         },
-        { status: 400 }
+        { status: 415 }
       );
     }
 
-    let catalog: AgentInventoryItem[] = [];
-    let recentTransactions: CopilotTransactionSummary[] =
-      parsed.data.recentTransactions ?? [];
+    if (!audioBuffer && messageText.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Provide a message or voice recording.' },
+        { status: 400 }
+      );
+    }
 
     if (session) {
       const [dbProducts, dbLogs] = await Promise.all([
@@ -116,9 +250,7 @@ export async function POST(request: NextRequest) {
         rawTranscript: l.rawTranscript,
         createdAt: l.createdAt.toISOString(),
       }));
-    } else if (parsed.data.catalog && parsed.data.catalog.length > 0) {
-      catalog = parsed.data.catalog;
-    } else {
+    } else if (catalog.length === 0) {
       return NextResponse.json(
         { success: false, error: 'Authentication or active catalog context required.' },
         { status: 401 }
@@ -126,8 +258,10 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await runServerInventoryAgent({
-      message: parsed.data.message,
-      history: parsed.data.history,
+      message: messageText,
+      audioBuffer,
+      mimeType: normalizedMime,
+      history,
       catalog,
       recentTransactions,
       ownerId: session?.userId,
@@ -140,6 +274,7 @@ export async function POST(request: NextRequest) {
         targetType: 'AI',
         metadata: {
           mode: result.mode,
+          hasAudio: Boolean(audioBuffer),
           proposedCount: result.proposedActions.length,
         },
         request,

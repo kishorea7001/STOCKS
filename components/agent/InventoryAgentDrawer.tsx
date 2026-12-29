@@ -164,9 +164,10 @@ export function InventoryAgentDrawer({
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [prefsNotice, setPrefsNotice] = useState<string | null>(null);
 
-  // Audio recording state (MediaRecorder -> /api/agent/chat base64)
+  // Audio recording state (MediaRecorder + optional Web Speech API transcript fallback)
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
   const [audioSeconds, setAudioSeconds] = useState(0);
+  const [liveVoiceTranscript, setLiveVoiceTranscript] = useState('');
   const [recordingError, setRecordingError] = useState<string | null>(null);
 
   const listEndRef = useRef<HTMLDivElement>(null);
@@ -177,6 +178,9 @@ export function InventoryAgentDrawer({
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const recordTimerRef = useRef<number | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const speechRecRef = useRef<any>(null);
+  const liveTranscriptRef = useRef('');
 
   // Hydrate StoreProfile + persisted DB chat history on first open
   useEffect(() => {
@@ -332,7 +336,12 @@ export function InventoryAgentDrawer({
         } | null;
         if (res.ok && json?.success && json.data) {
           result = json.data;
-        } else if (res.status === 429 || res.status === 413 || res.status === 400) {
+        } else if (
+          res.status === 429 ||
+          res.status === 415 ||
+          res.status === 413 ||
+          res.status === 400
+        ) {
           serverErrorMsg = json?.error || `Request could not be processed (${res.status}).`;
         }
       } catch {
@@ -400,6 +409,11 @@ export function InventoryAgentDrawer({
       }
       setIsRecordingAudio(false);
       try {
+        speechRecRef.current?.stop?.();
+      } catch {
+        // ignore speech stop errors
+      }
+      try {
         mediaRecorderRef.current?.stop();
       } catch {
         // ignore stop errors
@@ -416,7 +430,13 @@ export function InventoryAgentDrawer({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
 
-      const candidateTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+      const candidateTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg',
+        'audio/aac',
+      ];
       const chosenType = candidateTypes.find((t) =>
         typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(t)
       );
@@ -424,6 +444,50 @@ export function InventoryAgentDrawer({
       const recorder = chosenType
         ? new MediaRecorder(stream, { mimeType: chosenType })
         : new MediaRecorder(stream);
+
+      liveTranscriptRef.current = '';
+      setLiveVoiceTranscript('');
+
+      // Optional live Web Speech API caption + offline fallback transcript while recording raw audio
+      try {
+        const win = window as unknown as {
+          SpeechRecognition?: new () => Record<string, unknown>;
+          webkitSpeechRecognition?: new () => Record<string, unknown>;
+        };
+        const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+        if (SpeechRec) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const rec = new SpeechRec() as any;
+          rec.lang =
+            storeProfile.preferredLanguage === 'Telugu' ||
+            storeProfile.preferredLanguage === 'Tenglish'
+              ? 'te-IN'
+              : storeProfile.preferredLanguage === 'Hindi'
+              ? 'hi-IN'
+              : 'en-IN';
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.onresult = (evt: {
+            results?: ArrayLike<{ isFinal?: boolean; 0?: { transcript?: string } }>;
+          }) => {
+            if (!evt.results) return;
+            let combined = '';
+            for (let idx = 0; idx < evt.results.length; idx += 1) {
+              combined += evt.results[idx]?.[0]?.transcript || '';
+            }
+            const clean = combined.trim();
+            if (clean) {
+              liveTranscriptRef.current = clean;
+              setLiveVoiceTranscript(clean);
+            }
+          };
+          rec.onerror = () => undefined;
+          speechRecRef.current = rec;
+          rec.start();
+        }
+      } catch {
+        // Browser speech recognition optional
+      }
 
       audioChunksRef.current = [];
       recorder.ondataavailable = (e) => {
@@ -435,11 +499,19 @@ export function InventoryAgentDrawer({
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         mediaStreamRef.current = null;
+        try {
+          speechRecRef.current?.stop?.();
+        } catch {
+          // ignore
+        }
         const mimeType = (recorder.mimeType || chosenType || 'audio/webm').split(';')[0];
         const blob = new Blob(audioChunksRef.current, { type: mimeType });
         audioChunksRef.current = [];
+        const capturedText = liveTranscriptRef.current.trim();
+        liveTranscriptRef.current = '';
+        setLiveVoiceTranscript('');
 
-        if (blob.size < 450) {
+        if (blob.size < 450 && !capturedText) {
           setRecordingError('Recording was too short. Hold/speak a bit longer.');
           return;
         }
@@ -449,10 +521,18 @@ export function InventoryAgentDrawer({
         }
 
         try {
-          const audioBase64 = await blobToBase64(blob);
-          await sendToCopilot({ audioBase64, mimeType });
+          const audioBase64 = blob.size >= 450 ? await blobToBase64(blob) : undefined;
+          await sendToCopilot({
+            text: capturedText || undefined,
+            audioBase64,
+            mimeType: audioBase64 ? mimeType : undefined,
+          });
         } catch {
-          setRecordingError('Unable to encode audio clip.');
+          if (capturedText) {
+            await sendToCopilot({ text: capturedText });
+          } else {
+            setRecordingError('Unable to encode audio clip.');
+          }
         }
       };
 
@@ -1047,9 +1127,16 @@ export function InventoryAgentDrawer({
                 <p className="text-[11px] font-mono text-[#C84B31]">{recordingError}</p>
               )}
               {isRecordingAudio && (
-                <div className="flex items-center justify-between px-2.5 py-1.5 border border-[#C84B31] bg-[#EFECE6] text-[11px] font-mono text-[#C84B31]">
-                  <span>Recording voice note… {audioSeconds}s</span>
-                  <span>Tap Stop to send</span>
+                <div className="px-2.5 py-1.5 border border-[#C84B31] bg-[#EFECE6] text-[11px] font-mono text-[#C84B31] space-y-0.5">
+                  <div className="flex items-center justify-between">
+                    <span>Recording voice note… {audioSeconds}s</span>
+                    <span>Tap Stop to send</span>
+                  </div>
+                  {liveVoiceTranscript && (
+                    <p className="text-[10px] text-[#1C1917] font-sans truncate">
+                      “{liveVoiceTranscript}”
+                    </p>
+                  )}
                 </div>
               )}
 
