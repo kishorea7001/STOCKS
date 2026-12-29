@@ -134,13 +134,13 @@ function isSameCalendarDay(isoDate: string, refDate: Date): boolean {
 
 function extractTargetItemPhrase(segment: string): string {
   const cleaned = segment
-    .replace(/(?:price|rate|at|₹|rs\.?)\s*\d+(?:\.\d{1,2})?/gi, ' ')
+    .replace(/(?:\b(?:price|rate|at|rs\.?)|₹)\s*\d+(?:\.\d{1,2})?/gi, ' ')
     .replace(
       /\b\d+(?:\.\d{1,3})?\s*(?:units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?|boxes?|jars?)\s*(?:of\b)?/gi,
       ' '
     )
     .replace(
-      /\b(?:order|ordered|purchase|buy|mangao|mangwa|restock|restocked|add|added|reduce|reduced|sell|sold)\s+\d+(?:\.\d{1,3})?(?!\s*(?:inch|inches|cm|mm|ml|g|kg|l|ltr|oz|pack)\b)\s*(?:of\b)?/gi,
+      /\b(?:order|ordered|purchase|buy|mangao|mangwa|restock|restocked|add|added|reduce|reduced|sell|sold)\s+\d+(?:\.\d{1,3})?(?!\d|\s*(?:inch|inches|cm|mm|ml|g|kg|l|ltr|oz|pack)\b)\s*(?:of\b)?/gi,
       ' '
     )
     .replace(
