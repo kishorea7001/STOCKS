@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { runServerInventoryAgent } from '@/lib/ai-agent';
-import { AgentInventoryItem } from '@/lib/agent-types';
+import { AgentInventoryItem, CopilotTransactionSummary } from '@/lib/agent-types';
 import { agentRequestSchema, readJsonWithLimit } from '@/lib/validation';
 import {
   getClientIp,
@@ -15,10 +15,9 @@ import { checkRateLimitAsync, rateLimitResponse } from '@/lib/rate-limit';
 
 /**
  * POST /api/agent
- * Conversational AI stock assistant endpoint.
+ * Tool-calling AI Store Assistant endpoint (max 5 steps, per-tool timeouts, user-scoped).
  * - Strictly enforces same-origin verification (CSRF protection)
- * - Supports both authenticated PostgreSQL users (loads DB catalog) and
- *   same-origin Demo Shopkeeper sandbox sessions (rate-limited per IP, read-only)
+ * - Scopes all DB queries and tool execution to authenticated session.userId (or bounded Demo sandbox)
  */
 export async function POST(request: NextRequest) {
   if (!verifySameOrigin(request)) {
@@ -61,35 +60,64 @@ export async function POST(request: NextRequest) {
     }
 
     let catalog: AgentInventoryItem[] = [];
+    let recentTransactions: CopilotTransactionSummary[] =
+      parsed.data.recentTransactions ?? [];
 
-    if (parsed.data.catalog && parsed.data.catalog.length > 0) {
-      catalog = parsed.data.catalog;
-    } else if (session) {
-      const dbProducts = await db.product.findMany({
-        where: {
-          ownerId: session.userId,
-          deletedAt: null,
-        },
-        select: {
-          id: true,
-          name: true,
-          category: true,
-          currentStock: true,
-          unit: true,
-          pricePerUnit: true,
-        },
-        orderBy: { name: 'asc' },
-      });
+    if (session) {
+      const [dbProducts, dbLogs] = await Promise.all([
+        db.product.findMany({
+          where: {
+            ownerId: session.userId,
+            deletedAt: null,
+          },
+          select: {
+            id: true,
+            name: true,
+            category: true,
+            currentStock: true,
+            unit: true,
+            pricePerUnit: true,
+          },
+          orderBy: { name: 'asc' },
+        }),
+        db.transactionLog.findMany({
+          where: {
+            product: { ownerId: session.userId },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 30,
+          select: {
+            productId: true,
+            actionType: true,
+            quantityChanged: true,
+            rawTranscript: true,
+            createdAt: true,
+            product: { select: { name: true, unit: true } },
+          },
+        }),
+      ]);
 
       catalog = dbProducts.map((p) => ({
         id: p.id,
         name: p.name,
         category: p.category,
         stockCount: Number(p.currentStock),
-        reorderThreshold: 20,
+        reorderThreshold: 10,
         unitPrice: Number(p.pricePerUnit),
         unit: p.unit,
       }));
+
+      recentTransactions = dbLogs.map((l) => ({
+        productId: l.productId,
+        productName: l.product.name,
+        actionType: l.actionType,
+        quantityChanged: Number(l.quantityChanged),
+        unit: l.product.unit,
+        rawTranscript: l.rawTranscript,
+        createdAt: l.createdAt.toISOString(),
+      }));
+    } else if (parsed.data.catalog && parsed.data.catalog.length > 0) {
+      catalog = parsed.data.catalog;
     } else {
       return NextResponse.json(
         { success: false, error: 'Authentication or active catalog context required.' },
@@ -101,6 +129,8 @@ export async function POST(request: NextRequest) {
       message: parsed.data.message,
       history: parsed.data.history,
       catalog,
+      recentTransactions,
+      ownerId: session?.userId,
     });
 
     if (session) {

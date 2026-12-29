@@ -246,6 +246,22 @@ export const agentRequestSchema = z
       )
       .max(200)
       .optional(),
+    recentTransactions: z
+      .array(
+        z
+          .object({
+            productId: z.string().trim().max(100).optional(),
+            productName: z.string().trim().min(1).max(120),
+            actionType: z.string().trim().min(1).max(30),
+            quantityChanged: z.number().finite(),
+            unit: z.string().trim().max(30).optional(),
+            rawTranscript: z.string().trim().max(300).optional(),
+            createdAt: z.string().trim().max(64),
+          })
+          .strict()
+      )
+      .max(40)
+      .optional(),
   })
   .strict();
 

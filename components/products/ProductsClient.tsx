@@ -19,7 +19,7 @@ import {
   UnauthorizedError,
 } from '@/lib/inventory-client';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, Bot, CheckCircle2 } from 'lucide-react';
 
 export default function ProductsPage() {
   const router = useRouter();
@@ -379,6 +379,17 @@ export default function ProductsPage() {
         useServerApi
         onApplyActions={handleApplyAgentActions}
       />
+
+      <button
+        type="button"
+        onClick={() => setIsAgentOpen(true)}
+        aria-label="Open AI Stock Assistant"
+        style={{ boxShadow: '3px 3px 0px #DFD9CE' }}
+        className="hidden sm:flex fixed bottom-6 right-6 z-40 px-3.5 py-2 border border-[#1C1917] bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#1C1917] items-center gap-2 text-xs font-medium cursor-pointer transition-colors"
+      >
+        <Bot className="h-4 w-4 stroke-[1.75]" />
+        <span className="font-mono uppercase tracking-[0.06em] text-[11px]">Ask AI</span>
+      </button>
     </AppLayout>
   );
 }

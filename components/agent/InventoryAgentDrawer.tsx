@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { MarkdownMessage } from './MarkdownMessage';
 import {
   AgentChatTurn,
   AgentHighlight,
@@ -63,7 +64,6 @@ const STARTER_PROMPTS = [
   'List all items & values',
   'What items are low in stock?',
   'How much revenue did I make today?',
-  'Reduce Unbleached Cane Sugar by 2',
 ];
 
 function formatInr(val: number): string {
@@ -156,6 +156,7 @@ export function InventoryAgentDrawer({
   ]);
   const [input, setInput] = useState('');
   const [isThinking, setIsThinking] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   // Store preferences popover state
   const [showPrefs, setShowPrefs] = useState(false);
@@ -287,6 +288,7 @@ export function InventoryAgentDrawer({
     if ((!trimmed && !params.audioBase64) || isThinking) return;
 
     setRecordingError(null);
+    setChatError(null);
     msgSeqRef.current += 1;
     const userMsgId = `u-${msgSeqRef.current}`;
 
@@ -306,6 +308,7 @@ export function InventoryAgentDrawer({
     setIsThinking(true);
 
     let result: AgentResponsePayload | null = null;
+    let serverErrorMsg: string | null = null;
 
     if (useServerApi) {
       try {
@@ -322,24 +325,33 @@ export function InventoryAgentDrawer({
             recentTransactions,
           }),
         });
-        if (res.ok) {
-          const json = (await res.json()) as {
-            success?: boolean;
-            data?: AgentResponsePayload;
-          };
-          if (json?.success && json.data) {
-            result = json.data;
-          }
+        const json = (await res.json().catch(() => null)) as {
+          success?: boolean;
+          error?: string;
+          data?: AgentResponsePayload;
+        } | null;
+        if (res.ok && json?.success && json.data) {
+          result = json.data;
+        } else if (res.status === 429 || res.status === 413 || res.status === 400) {
+          serverErrorMsg = json?.error || `Request could not be processed (${res.status}).`;
         }
       } catch {
-        // Fall back locally when offline
+        serverErrorMsg = 'Connection interrupted. Using offline store analyzer.';
       }
     }
 
     if (!result) {
+      if (serverErrorMsg && catalog.length === 0) {
+        setChatError(serverErrorMsg);
+        setIsThinking(false);
+        return;
+      }
+      if (serverErrorMsg) {
+        setChatError(serverErrorMsg);
+      }
       if (params.audioBase64 && !trimmed) {
         result = {
-          reply: `${storeProfile.ownerName}, voice audio processing is offline right now. Please type your request in ${storeProfile.preferredLanguage}.`,
+          reply: `${storeProfile.ownerName}, voice audio processing is unavailable right now. Please type your request in ${storeProfile.preferredLanguage}.`,
           detectedIntent: 'QA',
           proposedActions: [],
           proposedChanges: [],
@@ -820,7 +832,11 @@ export function InventoryAgentDrawer({
                           : 'bg-[#FAF8F5] text-[#1C1917] border-[#E2DDD5]'
                       }`}
                     >
-                      <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                      {isUser ? (
+                        <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                      ) : (
+                        <MarkdownMessage content={msg.content} />
+                      )}
 
                       {/* Key Insight Metrics */}
                       {msg.highlights && msg.highlights.length > 0 && (
@@ -1013,6 +1029,20 @@ export function InventoryAgentDrawer({
               style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' }}
               className="p-3.5 border-t border-[#E2DDD5] bg-[#FAF8F5] shrink-0 space-y-2"
             >
+              {chatError && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 border border-[#C84B31] bg-[#FAF8F5] text-[11px] text-[#C84B31]">
+                  <span>{chatError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setChatError(null)}
+                    aria-label="Dismiss error"
+                    className="shrink-0 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
               {recordingError && (
                 <p className="text-[11px] font-mono text-[#C84B31]">{recordingError}</p>
               )}
