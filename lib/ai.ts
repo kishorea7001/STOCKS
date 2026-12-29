@@ -227,7 +227,7 @@ Output strictly valid JSON matching this schema:
   let rawJsonText = '';
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       contents: contents as any,
       config: {
@@ -238,9 +238,9 @@ Output strictly valid JSON matching this schema:
     });
     rawJsonText = response.text || '{}';
   } catch {
-    // Fallback to active lower-latency Flash Lite model (avoiding retired gemini-1.5-flash)
+    // Fallback to active lower-latency Flash Lite model (avoiding retired gemini-2.5/1.5-flash)
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash-lite',
+      model: 'gemini-3.5-flash-lite',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       contents: contents as any,
       config: {

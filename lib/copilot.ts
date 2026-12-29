@@ -298,7 +298,7 @@ ${txLines}`;
   let rawJsonText = '';
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash',
       contents,
       config: {
         systemInstruction,
@@ -311,7 +311,7 @@ ${txLines}`;
   } catch {
     try {
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash-lite',
+        model: 'gemini-3.5-flash-lite',
         contents,
         config: {
           systemInstruction,
