@@ -17,7 +17,7 @@ import {
   AgentResponsePayload,
   CopilotTransactionSummary,
 } from './agent-types';
-import { runLocalInventoryAgent } from './agent-fallback';
+import { findBestCatalogMatch, runLocalInventoryAgent } from './agent-fallback';
 
 const MAX_TOOL_STEPS = 5;
 const TOOL_TIMEOUT_MS = 5000;
@@ -141,6 +141,7 @@ const agentTools: FunctionDeclaration[] = [
         },
         newName: { type: Type.STRING },
         newPrice: { type: Type.NUMBER },
+        newStock: { type: Type.NUMBER },
         newThreshold: { type: Type.NUMBER },
         newCategory: { type: Type.STRING },
         category: { type: Type.STRING },
@@ -325,7 +326,8 @@ async function executeAgentTool(
       const match =
         (prodId ? ctx.catalog.find((c) => c.id === prodId) : undefined) ??
         (prodName
-          ? ctx.catalog.find((c) => c.name.toLowerCase() === prodName.toLowerCase())
+          ? ctx.catalog.find((c) => c.name.toLowerCase() === prodName.toLowerCase()) ??
+            findBestCatalogMatch(prodName, ctx.catalog)
           : undefined);
 
       if (!match || !direction || !quantity) {
@@ -370,32 +372,66 @@ async function executeAgentTool(
       const match =
         (prodId ? ctx.catalog.find((c) => c.id === prodId) : undefined) ??
         (prodName
-          ? ctx.catalog.find((c) => c.name.toLowerCase() === prodName.toLowerCase())
+          ? ctx.catalog.find((c) => c.name.toLowerCase() === prodName.toLowerCase()) ??
+            findBestCatalogMatch(prodName, ctx.catalog)
           : undefined);
 
       if (!match) {
         return { accepted: false, reason: 'Item not found in catalog.' };
       }
 
-      ctx.proposedActions.push({
-        id: `tool-edit-${Date.now()}-${seq}`,
-        type: 'EDIT_ITEM',
-        productId: match.id,
-        productName: match.name,
-        newName: typeof args.newName === 'string' ? args.newName.trim() : undefined,
-        newPrice:
-          typeof args.newPrice === 'number' && Number.isFinite(args.newPrice) && args.newPrice >= 0
-            ? args.newPrice
-            : undefined,
-        newThreshold:
-          typeof args.newThreshold === 'number' &&
+      const desiredStock =
+        typeof args.newStock === 'number' && Number.isFinite(args.newStock) && args.newStock >= 0
+          ? args.newStock
+          : undefined;
+
+      if (desiredStock !== undefined) {
+        const diff = Number((desiredStock - match.stockCount).toFixed(3));
+        if (Math.abs(diff) >= 0.0001) {
+          const direction: 'RESTOCK' | 'SALE' = diff > 0 ? 'RESTOCK' : 'SALE';
+          ctx.proposedActions.push({
+            id: `tool-act-${Date.now()}-${seq}`,
+            type: 'ADJUST_STOCK',
+            productId: match.id,
+            productName: match.name,
+            direction,
+            quantity: Math.abs(diff),
+            unit: match.unit || 'units',
+            currentStock: match.stockCount,
+            projectedStock: desiredStock,
+          });
+        }
+      }
+
+      const hasAttrEdit =
+        typeof args.newName === 'string' ||
+        (typeof args.newPrice === 'number' && Number.isFinite(args.newPrice) && args.newPrice >= 0) ||
+        (typeof args.newThreshold === 'number' &&
           Number.isFinite(args.newThreshold) &&
-          args.newThreshold >= 0
-            ? args.newThreshold
-            : undefined,
-        newCategory:
-          typeof args.newCategory === 'string' ? args.newCategory.trim() : undefined,
-      });
+          args.newThreshold >= 0) ||
+        typeof args.newCategory === 'string';
+
+      if (hasAttrEdit) {
+        ctx.proposedActions.push({
+          id: `tool-edit-${Date.now()}-${seq}`,
+          type: 'EDIT_ITEM',
+          productId: match.id,
+          productName: match.name,
+          newName: typeof args.newName === 'string' ? args.newName.trim() : undefined,
+          newPrice:
+            typeof args.newPrice === 'number' && Number.isFinite(args.newPrice) && args.newPrice >= 0
+              ? args.newPrice
+              : undefined,
+          newThreshold:
+            typeof args.newThreshold === 'number' &&
+            Number.isFinite(args.newThreshold) &&
+            args.newThreshold >= 0
+              ? args.newThreshold
+              : undefined,
+          newCategory:
+            typeof args.newCategory === 'string' ? args.newCategory.trim() : undefined,
+        });
+      }
 
       return { accepted: true, stagedForConfirmation: true, productName: match.name };
     }
@@ -551,7 +587,7 @@ export async function runServerInventoryAgent({
             temperature: 0.25,
           },
         }),
-        15_000,
+        10_000,
         `generateContent:${modelId}`
       );
 

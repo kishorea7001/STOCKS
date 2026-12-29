@@ -315,10 +315,13 @@ export function InventoryAgentDrawer({
     let serverErrorMsg: string | null = null;
 
     if (useServerApi) {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
       try {
         const res = await fetch('/api/agent/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             message: trimmed,
             audioBase64: params.audioBase64,
@@ -345,7 +348,9 @@ export function InventoryAgentDrawer({
           serverErrorMsg = json?.error || `Request could not be processed (${res.status}).`;
         }
       } catch {
-        serverErrorMsg = 'Connection interrupted. Using offline store analyzer.';
+        serverErrorMsg = 'Connection delayed or interrupted. Using offline store analyzer.';
+      } finally {
+        window.clearTimeout(timeoutId);
       }
     }
 
@@ -607,9 +612,19 @@ export function InventoryAgentDrawer({
 
     try {
       await onApplyActions(target.proposedActions);
-      setMessages((prev) =>
-        prev.map((m) => (m.id === messageId ? { ...m, actionStatus: 'applied' } : m))
-      );
+      msgSeqRef.current += 1;
+      const summaryCount = target.proposedActions.length;
+      const confirmNote: ChatMessage = {
+        id: `a-applied-${msgSeqRef.current}`,
+        role: 'assistant',
+        content: `Updated ${summaryCount} inventory change${summaryCount === 1 ? '' : 's'} in your store ledger.`,
+        detectedIntent: 'STOCK_ACTION',
+        mode: target.mode ?? 'local',
+      };
+      setMessages((prev) => [
+        ...prev.map((m) => (m.id === messageId ? { ...m, actionStatus: 'applied' as const } : m)),
+        confirmNote,
+      ]);
     } catch (error: unknown) {
       const errMsg = error instanceof Error ? error.message : 'Failed to apply update.';
       setMessages((prev) =>
@@ -618,6 +633,27 @@ export function InventoryAgentDrawer({
         )
       );
     }
+  };
+
+  const handleUpdateAdjustQty = (messageId: string, actionId: string, nextQty: number) => {
+    const safeQty = Number.isFinite(nextQty) && nextQty > 0 ? Number(nextQty.toFixed(3)) : 1;
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId
+          ? {
+              ...m,
+              proposedActions: m.proposedActions?.map((act) => {
+                if (act.id !== actionId || act.type !== 'ADJUST_STOCK') return act;
+                const projected =
+                  act.direction === 'SALE'
+                    ? Math.max(0, Number((act.currentStock - safeQty).toFixed(3)))
+                    : Number((act.currentStock + safeQty).toFixed(3));
+                return { ...act, quantity: safeQty, projectedStock: projected };
+              }),
+            }
+          : m
+      )
+    );
   };
 
   const handleDismissActions = (messageId: string) => {
@@ -964,15 +1000,46 @@ export function InventoryAgentDrawer({
                             {msg.proposedActions.map((act) => (
                               <li key={act.id} className="pt-1.5 first:pt-0 text-[11px]">
                                 {act.type === 'ADJUST_STOCK' && (
-                                  <div className="flex items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
                                     <span className="font-medium text-[#1C1917] truncate">
                                       {act.productName}
                                     </span>
-                                    <span className="font-mono tabular-nums shrink-0 text-[#1C1917]">
-                                      {act.direction === 'RESTOCK' ? '+' : '−'}
-                                      {act.quantity} {act.unit || ''} ({act.currentStock} →{' '}
-                                      {act.projectedStock})
-                                    </span>
+                                    <div className="flex items-center gap-1.5 font-mono tabular-nums shrink-0 text-[#1C1917]">
+                                      {(msg.actionStatus === 'pending' ||
+                                        msg.actionStatus === 'error') && (
+                                        <span className="inline-flex items-center border border-[#D8D2C8] bg-[#FAF8F5]">
+                                          <button
+                                            type="button"
+                                            aria-label={`Decrease quantity for ${act.productName}`}
+                                            onClick={() =>
+                                              handleUpdateAdjustQty(
+                                                msg.id,
+                                                act.id,
+                                                Math.max(1, act.quantity - 1)
+                                              )
+                                            }
+                                            className="px-1.5 py-0.5 text-[10px] hover:bg-[#EFECE6]"
+                                          >
+                                            −
+                                          </button>
+                                          <button
+                                            type="button"
+                                            aria-label={`Increase quantity for ${act.productName}`}
+                                            onClick={() =>
+                                              handleUpdateAdjustQty(msg.id, act.id, act.quantity + 1)
+                                            }
+                                            className="px-1.5 py-0.5 text-[10px] border-l border-[#D8D2C8] hover:bg-[#EFECE6]"
+                                          >
+                                            +
+                                          </button>
+                                        </span>
+                                      )}
+                                      <span>
+                                        {act.direction === 'RESTOCK' ? '+' : '−'}
+                                        {act.quantity} {act.unit || ''} ({act.currentStock} →{' '}
+                                        {act.projectedStock})
+                                      </span>
+                                    </div>
                                   </div>
                                 )}
                                 {act.type === 'EDIT_ITEM' && (
@@ -983,6 +1050,9 @@ export function InventoryAgentDrawer({
                                     <span className="font-mono text-[10px] text-[#78716C]">
                                       {[
                                         act.newName ? `Name → ${act.newName}` : null,
+                                        act.newStock !== undefined
+                                          ? `Stock → ${act.newStock}`
+                                          : null,
                                         act.newPrice !== undefined
                                           ? `Price → ${formatInr(act.newPrice)}`
                                           : null,

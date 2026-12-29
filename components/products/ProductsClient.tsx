@@ -270,6 +270,7 @@ export default function ProductsPage() {
             ...(act.newName ? { name: act.newName } : {}),
             ...(act.newCategory ? { category: act.newCategory } : {}),
             ...(act.newPrice !== undefined ? { pricePerUnit: act.newPrice } : {}),
+            ...(act.newStock !== undefined ? { currentStock: act.newStock } : {}),
             rawTranscript: 'Updated via TalkStock AI Agent.',
           });
           snapshotVersionRef.current += 1;

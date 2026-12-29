@@ -445,9 +445,11 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
         } else if (act.type === 'EDIT_ITEM') {
           const target = nextItems.find((i) => i.id === act.productId);
           if (!target) continue;
+          const nextStock = act.newStock !== undefined ? act.newStock : target.stockCount;
           const updated: TactileInventoryItem = {
             ...target,
             name: act.newName ?? target.name,
+            stockCount: nextStock,
             unitPrice: act.newPrice ?? target.unitPrice,
             reorderThreshold: act.newThreshold ?? target.reorderThreshold,
             category: act.newCategory ?? target.category,

@@ -73,6 +73,7 @@ export type AgentProposedAction =
       productName: string;
       newName?: string;
       newPrice?: number;
+      newStock?: number;
       newThreshold?: number;
       newCategory?: string;
     }

@@ -215,11 +215,18 @@ function findMatchingItems(
   return scored.sort((a, b) => b.score - a.score).map((entry) => entry.item);
 }
 
-function findMatchingItem(
+export function findBestCatalogMatch(
   fragment: string,
   catalog: AgentInventoryItem[]
 ): AgentInventoryItem | undefined {
   return findMatchingItems(fragment, catalog)[0];
+}
+
+function findMatchingItem(
+  fragment: string,
+  catalog: AgentInventoryItem[]
+): AgentInventoryItem | undefined {
+  return findBestCatalogMatch(fragment, catalog);
 }
 
 function extractQuantityFromText(segment: string): number | null {
@@ -653,6 +660,62 @@ export function runLocalInventoryAgent(
             productId: target.id,
             productName: target.name,
             newPrice: nextPrice,
+          },
+        ],
+      });
+    }
+  }
+
+  // Exact stock set: "set Basmati Rice stock to 60", "update sugar quantity to 25", "rice ka stock 40 kardo"
+  const stockSetMatch =
+    message.match(
+      /(?:set|change|update|make)\s+(?:the\s+)?(?:stock|qty|quantity|count)?\s*(?:of|for)?\s*(.+?)\s+(?:stock|qty|quantity|count)\s*(?:to|at|=)\s*(\d+(?:\.\d{1,3})?)(?:\s*(?:units?|pcs?|packets?|kg|g|l|ltr|bottles?|bags?|bars?))?$/i
+    ) ||
+    message.match(
+      /(?:set|change|update|make)\s+(?:the\s+)?(?:stock|qty|quantity|count)\s+(?:of|for)\s+(.+?)\s+(?:to|at|=)\s*(\d+(?:\.\d{1,3})?)(?:\s*(?:units?|pcs?|packets?|kg|g|l|ltr|bottles?|bags?|bars?))?$/i
+    ) ||
+    message.match(
+      /(.+?)\s+(?:ka|ki|ke)\s+(?:stock|qty|quantity|count)\s+(\d+(?:\.\d{1,3})?)\s*(?:kar\s*do|kardo|kar\s*de|set\s*karo|rakho)/i
+    );
+
+  if (stockSetMatch && !/price|rate|₹|rs\b/i.test(message)) {
+    const target = findMatchingItem(stockSetMatch[1], catalog);
+    const desiredStock = Number(stockSetMatch[2]);
+    if (target && Number.isFinite(desiredStock) && desiredStock >= 0) {
+      const diff = Number((desiredStock - target.stockCount).toFixed(3));
+      if (Math.abs(diff) < 0.0001) {
+        return buildResult({
+          reply: `${greeting} "${target.name}" is already at ${target.stockCount} ${target.unit || 'units'}. No stock update needed.`,
+          detectedIntent: 'QA',
+          referencedIds: [target.id],
+          proposedActions: [],
+        });
+      }
+
+      const direction: 'RESTOCK' | 'SALE' = diff > 0 ? 'RESTOCK' : 'SALE';
+      const quantity = Math.abs(diff);
+      return buildResult({
+        reply: `${greeting} prepared an update to set "${target.name}" stock from ${target.stockCount} to ${desiredStock} ${target.unit || 'units'} (${direction === 'RESTOCK' ? '+' : '−'}${quantity}). Review and approve below.`,
+        detectedIntent: 'STOCK_ACTION',
+        referencedIds: [target.id],
+        highlights: [
+          {
+            label: target.name,
+            value: `${target.stockCount} → ${desiredStock} ${target.unit || 'units'}`,
+            tone: desiredStock <= thresholdFor(target) ? 'warning' : 'normal',
+          },
+        ],
+        proposedActions: [
+          {
+            id: `act-set-stock-${target.id}`,
+            type: 'ADJUST_STOCK',
+            productId: target.id,
+            productName: target.name,
+            direction,
+            quantity,
+            unit: target.unit || 'units',
+            currentStock: target.stockCount,
+            projectedStock: desiredStock,
           },
         ],
       });
