@@ -75,7 +75,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Run on all pages and API routes except static assets
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)',
+    // Run on all pages and API routes except static assets and PWA metadata files
+    '/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|offline\\.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)',
   ],
 };
