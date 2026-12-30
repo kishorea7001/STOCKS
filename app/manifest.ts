@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: 'Stockroom',
     name: 'Stockroom — TalkStock Inventory',
     short_name: 'Stockroom',
     description:
@@ -38,19 +39,19 @@ export default function manifest(): MetadataRoute.Manifest {
         name: 'Inventory',
         short_name: 'Inventory',
         url: '/tactile',
-        icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+        icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
       {
         name: 'Products Catalog',
         short_name: 'Products',
         url: '/products',
-        icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+        icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
       {
         name: 'Dashboard & Alerts',
         short_name: 'Dashboard',
         url: '/dashboard',
-        icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+        icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
     ],
   };
