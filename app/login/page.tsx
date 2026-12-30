@@ -9,8 +9,12 @@ import {
   useSpring,
   useTransform,
 } from 'framer-motion';
-import { Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, ArrowLeft, Mail, Lock } from 'lucide-react';
 import { TactileStackApp } from '@/components/tactile/TactileStackApp';
+import {
+  StockroomCrateIllustration,
+  StockroomLogoMark,
+} from '@/components/mobile/ProductArtwork';
 
 const REMEMBER_EMAIL_KEY = 'talkstock-remember-email-v1';
 const MOCK_AUTH_KEY = 'tactile-mock-auth-v1';
@@ -313,14 +317,255 @@ export default function LoginPage() {
               exit={{ opacity: 0, scale: 0.94, y: -24 }}
               transition={{ duration: 0.45, ease: STACK_EASE }}
               style={{ transformOrigin: '50% 45%' }}
-              className="absolute inset-0 z-20 flex items-center justify-center px-4 py-10 overflow-y-auto will-change-transform"
+              className="absolute inset-0 z-20 flex items-center justify-center px-4 py-6 sm:py-10 overflow-y-auto will-change-transform"
             >
+              {/* Mobile Stockroom Sign-In / Register Screen (< sm) */}
+              <div className="sm:hidden w-full max-w-[390px] bg-[#FAF8F5] border border-[#E2DDD5] rounded-[24px] px-6 py-7 flex flex-col justify-between min-h-[600px]">
+                {!isFlipped ? (
+                  <div className="space-y-5">
+                    <div className="flex items-center justify-center gap-2">
+                      <StockroomLogoMark className="h-6 w-6" />
+                      <span className="font-[family-name:'Instrument_Serif',Georgia,serif] text-2xl tracking-[-0.02em] text-[#1C1917]">
+                        Stockroom
+                      </span>
+                    </div>
+
+                    <div className="flex justify-center pt-1">
+                      <StockroomCrateIllustration className="w-36 h-32" />
+                    </div>
+
+                    <div className="text-center">
+                      <h1 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-[34px] leading-tight text-[#1C1917]">
+                        Welcome back
+                      </h1>
+                      <p className="text-xs text-[#78716C] mt-1">
+                        Sign in to manage inventory
+                      </p>
+                    </div>
+
+                    <form onSubmit={handleLoginSubmit} noValidate className="space-y-3.5">
+                      <div>
+                        <label
+                          htmlFor="mobile-signin-email"
+                          className="block text-[11px] font-medium text-[#1C1917] mb-1"
+                        >
+                          Email
+                        </label>
+                        <div className="relative">
+                          <Mail className="h-4 w-4 text-[#78716C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            id="mobile-signin-email"
+                            name="email"
+                            type="email"
+                            autoComplete="email"
+                            required
+                            maxLength={160}
+                            value={loginEmail}
+                            onChange={(e) => {
+                              setLoginEmail(e.target.value);
+                              if (loginError) setLoginError(null);
+                            }}
+                            placeholder="manager@stockroom.com"
+                            className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F5] border border-[#E2DDD5] rounded-xl text-sm text-[#1C1917] placeholder:text-[#78716C]/70 focus:outline-none focus:border-[#1C1917]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="mobile-signin-password"
+                          className="block text-[11px] font-medium text-[#1C1917] mb-1"
+                        >
+                          Password
+                        </label>
+                        <div className="relative">
+                          <Lock className="h-4 w-4 text-[#78716C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            id="mobile-signin-password"
+                            name="password"
+                            type={showLoginPassword ? 'text' : 'password'}
+                            autoComplete="current-password"
+                            required
+                            maxLength={128}
+                            value={loginPassword}
+                            onChange={(e) => {
+                              setLoginPassword(e.target.value);
+                              if (loginError) setLoginError(null);
+                            }}
+                            placeholder="••••••••••"
+                            className="w-full pl-10 pr-10 py-2.5 bg-[#FAF8F5] border border-[#E2DDD5] rounded-xl text-sm font-mono text-[#1C1917] placeholder:text-[#78716C]/70 focus:outline-none focus:border-[#1C1917]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowLoginPassword((prev) => !prev)}
+                            aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center text-[#78716C]"
+                          >
+                            {showLoginPassword ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs pt-0.5">
+                        <label className="inline-flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={rememberDevice}
+                            onChange={(e) => setRememberDevice(e.target.checked)}
+                            className="h-3.5 w-3.5 accent-[#C84B31]"
+                          />
+                          <span className="text-[#78716C]">Remember me</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={handleEnterDemo}
+                          className="text-[#78716C] underline underline-offset-2"
+                        >
+                          Demo Shopkeeper
+                        </button>
+                      </div>
+
+                      {loginError && (
+                        <p role="alert" className="font-mono text-[11px] text-[#C84B31]">
+                          {loginError}
+                        </p>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={loginSubmitting}
+                        className="w-full py-3 rounded-xl bg-[#C84B31] text-[#FAF8F5] text-sm font-semibold active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                      >
+                        {loginSubmitting ? 'Signing in…' : 'Sign in'}
+                      </button>
+                    </form>
+
+                    <div className="pt-3 border-t border-[#E2DDD5] text-center">
+                      <button
+                        type="button"
+                        onClick={flipToRegister}
+                        className="text-xs font-medium text-[#1C1917] inline-flex items-center gap-1"
+                      >
+                        <span>Need an account? Register</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={flipToLogin}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#78716C]"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" /> Back
+                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <StockroomLogoMark className="h-5 w-5" />
+                        <span className="font-[family-name:'Instrument_Serif',Georgia,serif] text-xl text-[#1C1917]">
+                          Stockroom
+                        </span>
+                      </div>
+                      <span className="w-10" />
+                    </div>
+
+                    <div>
+                      <h2 className="font-[family-name:'Instrument_Serif',Georgia,serif] text-3xl text-[#1C1917]">
+                        Create account
+                      </h2>
+                      <p className="text-xs text-[#78716C] mt-1">
+                        Set up your shopkeeper stockroom ledger.
+                      </p>
+                    </div>
+
+                    <form onSubmit={handleRegisterSubmit} noValidate className="space-y-3">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Shop Name (e.g. Ramesh Kirana)"
+                        value={shopName}
+                        onChange={(e) => {
+                          setShopName(e.target.value);
+                          if (regError) setRegError(null);
+                        }}
+                        className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#E2DDD5] rounded-xl text-sm text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                      />
+                      <input
+                        type="email"
+                        required
+                        placeholder="Email"
+                        value={regEmail}
+                        onChange={(e) => {
+                          setRegEmail(e.target.value);
+                          if (regError) setRegError(null);
+                        }}
+                        className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#E2DDD5] rounded-xl text-sm text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                      />
+                      <div className="relative">
+                        <input
+                          type={showRegPassword ? 'text' : 'password'}
+                          required
+                          placeholder="Password (10+ chars, letter + number)"
+                          value={regPassword}
+                          onChange={(e) => {
+                            setRegPassword(e.target.value);
+                            if (regError) setRegError(null);
+                          }}
+                          className="w-full pl-3.5 pr-10 py-2.5 bg-[#FAF8F5] border border-[#E2DDD5] rounded-xl text-sm font-mono text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegPassword((prev) => !prev)}
+                          aria-label={showRegPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center text-[#78716C]"
+                        >
+                          {showRegPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Invite Code (required on live)"
+                        value={inviteCode}
+                        onChange={(e) => {
+                          setInviteCode(e.target.value);
+                          if (regError) setRegError(null);
+                        }}
+                        className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#E2DDD5] rounded-xl text-sm font-mono text-[#1C1917] focus:outline-none focus:border-[#1C1917]"
+                      />
+
+                      {regError && (
+                        <p role="alert" className="font-mono text-[11px] text-[#C84B31]">
+                          {regError}
+                        </p>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={regSubmitting}
+                        className="w-full py-3 rounded-xl bg-[#C84B31] text-[#FAF8F5] text-sm font-semibold active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                      >
+                        {regSubmitting ? 'Creating…' : 'Create Account'}
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </div>
+
               <div
                 ref={cardStageRef}
                 onPointerMove={handlePointerMove}
                 onPointerLeave={handlePointerLeave}
                 style={{ perspective: '1200px' }}
-                className="w-full max-w-[420px]"
+                className="hidden sm:block w-full max-w-[420px]"
               >
           {/* Outer damped 3D mouse-tilt wrapper (desktop only, max ±3deg) */}
           <motion.div

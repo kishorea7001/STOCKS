@@ -23,6 +23,7 @@ import { ItemDetailPanel } from './ItemDetailPanel';
 import { Bot } from 'lucide-react';
 import { InvoiceWaybillModal } from '@/components/invoice/InvoiceWaybillModal';
 import { InventoryAgentDrawer } from '@/components/agent/InventoryAgentDrawer';
+import { MobileStockroomView } from '@/components/mobile/MobileStockroomView';
 import { AgentProposedAction } from '@/lib/agent-types';
 import { InvoiceDocumentType, InvoiceLineItem } from '@/lib/invoice-waybill';
 
@@ -510,84 +511,113 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
 
   return (
     <MotionConfig reducedMotion="user">
-      <div
-        ref={scrollContainerRef}
-        className="tactile-scope relative h-dvh w-full overflow-y-auto overflow-x-hidden bg-[#F3F0EA] text-[#1C1917] font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif] select-text scroll-smooth"
-      >
-        <SlideIndicator
-          activeIndex={activeSlideIndex}
-          onSelect={jumpToSlide}
+      <>
+        <MobileStockroomView
+          items={items}
+          activityLog={activityLog}
+          userLabel={userLabel}
+          onAdjust={handleAdjust}
+          onUpdate={handleUpdate}
+          onCreate={handleCreate}
+          onDelete={handleDelete}
+          onRestockAll={handleRestockAll}
+          onResetSample={handleResetSample}
           onOpenAgent={() => setIsAgentOpen(true)}
-          slides={[
-            { id: SLIDE_IDS[0], code: '01', label: 'All Inventory', count: items.length },
-            {
-              id: SLIDE_IDS[1],
-              code: '02',
-              label: 'Low Stock Watchlist',
-              count: lowStockCount,
-              hasWarning: lowStockCount > 0,
-            },
-            { id: SLIDE_IDS[2], code: '03', label: 'Activity Log', count: activityLog.length },
-          ]}
+          onOpenInvoice={() => setIsInvoiceOpen(true)}
+          onSignOut={onSignOut ?? handleDefaultSignOut}
         />
 
-        <main className="relative w-full">
-          <StackSlide
-            id={SLIDE_IDS[0]}
-            index={0}
-            scrollContainerRef={scrollContainerRef}
-          >
-            <AllInventorySlide
-              items={items}
-              onSelect={setSelectedItemId}
-              onAdjust={handleAdjust}
-              onUpdate={handleUpdate}
-              onCreate={handleCreate}
-              onDelete={handleDelete}
-              onJumpNext={() => jumpToSlide(1)}
-              onOpenAgent={() => setIsAgentOpen(true)}
-              onSignOut={onSignOut ?? handleDefaultSignOut}
-              userLabel={userLabel}
-            />
-          </StackSlide>
+        <div
+          ref={scrollContainerRef}
+          className="hidden md:block tactile-scope relative h-dvh w-full overflow-y-auto overflow-x-hidden bg-[#F3F0EA] text-[#1C1917] font-[family-name:'Plus_Jakarta_Sans','Inter',sans-serif] select-text scroll-smooth"
+        >
+          <SlideIndicator
+            activeIndex={activeSlideIndex}
+            onSelect={jumpToSlide}
+            onOpenAgent={() => setIsAgentOpen(true)}
+            slides={[
+              { id: SLIDE_IDS[0], code: '01', label: 'All Inventory', count: items.length },
+              {
+                id: SLIDE_IDS[1],
+                code: '02',
+                label: 'Low Stock Watchlist',
+                count: lowStockCount,
+                hasWarning: lowStockCount > 0,
+              },
+              { id: SLIDE_IDS[2], code: '03', label: 'Activity Log', count: activityLog.length },
+            ]}
+          />
 
-          <StackSlide
-            id={SLIDE_IDS[1]}
-            index={1}
-            scrollContainerRef={scrollContainerRef}
-          >
-            <LowStockSlide
-              items={items}
-              onSelect={setSelectedItemId}
-              onAdjust={handleAdjust}
-              onUpdate={handleUpdate}
-              onDelete={handleDelete}
-              onRestockAll={handleRestockAll}
-              onJumpNext={() => jumpToSlide(2)}
-            />
-          </StackSlide>
+          <main className="relative w-full">
+            <StackSlide
+              id={SLIDE_IDS[0]}
+              index={0}
+              scrollContainerRef={scrollContainerRef}
+            >
+              <AllInventorySlide
+                items={items}
+                onSelect={setSelectedItemId}
+                onAdjust={handleAdjust}
+                onUpdate={handleUpdate}
+                onCreate={handleCreate}
+                onDelete={handleDelete}
+                onJumpNext={() => jumpToSlide(1)}
+                onOpenAgent={() => setIsAgentOpen(true)}
+                onSignOut={onSignOut ?? handleDefaultSignOut}
+                userLabel={userLabel}
+              />
+            </StackSlide>
 
-          <StackSlide
-            id={SLIDE_IDS[2]}
-            index={2}
-            isLast
-            scrollContainerRef={scrollContainerRef}
-          >
-            <ActivityLogSlide
-              entries={activityLog}
-              onResetSample={handleResetSample}
-              onJumpTop={() => jumpToSlide(0)}
-              onOpenInvoice={() => setIsInvoiceOpen(true)}
-            />
-          </StackSlide>
-        </main>
+            <StackSlide
+              id={SLIDE_IDS[1]}
+              index={1}
+              scrollContainerRef={scrollContainerRef}
+            >
+              <LowStockSlide
+                items={items}
+                onSelect={setSelectedItemId}
+                onAdjust={handleAdjust}
+                onUpdate={handleUpdate}
+                onDelete={handleDelete}
+                onRestockAll={handleRestockAll}
+                onJumpNext={() => jumpToSlide(2)}
+              />
+            </StackSlide>
 
-        <ItemDetailPanel
-          item={selectedItem}
-          history={selectedItemHistory}
-          onClose={() => setSelectedItemId(null)}
-          onQuickRestock={handleAdjust}
-        />
+            <StackSlide
+              id={SLIDE_IDS[2]}
+              index={2}
+              isLast
+              scrollContainerRef={scrollContainerRef}
+            >
+              <ActivityLogSlide
+                entries={activityLog}
+                onResetSample={handleResetSample}
+                onJumpTop={() => jumpToSlide(0)}
+                onOpenInvoice={() => setIsInvoiceOpen(true)}
+              />
+            </StackSlide>
+          </main>
+
+          <ItemDetailPanel
+            item={selectedItem}
+            history={selectedItemHistory}
+            onClose={() => setSelectedItemId(null)}
+            onQuickRestock={handleAdjust}
+          />
+
+          {/* Fixed Warm Paper Quick-Launch Agent Pill (desktop/tablet) */}
+          <button
+            type="button"
+            onClick={() => setIsAgentOpen(true)}
+            aria-label="Open AI Stock Assistant"
+            style={{ boxShadow: '3px 3px 0px #DFD9CE' }}
+            className="hidden md:flex fixed bottom-6 right-6 z-40 px-3.5 py-2 border border-[#1C1917] bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#1C1917] items-center gap-2 text-xs font-medium cursor-pointer transition-colors"
+          >
+            <Bot className="h-4 w-4 stroke-[1.75]" />
+            <span className="font-mono uppercase tracking-[0.06em] text-[11px]">Ask AI</span>
+          </button>
+        </div>
 
         <InvoiceWaybillModal
           isOpen={isInvoiceOpen}
@@ -605,19 +635,7 @@ export function TactileStackApp({ onSignOut, userLabel }: TactileStackAppProps =
           useServerApi
           onApplyActions={handleApplyAgentActions}
         />
-
-        {/* Fixed Warm Paper Quick-Launch Agent Pill (desktop/tablet; mobile uses integrated SlideIndicator AI button) */}
-        <button
-          type="button"
-          onClick={() => setIsAgentOpen(true)}
-          aria-label="Open AI Stock Assistant"
-          style={{ boxShadow: '3px 3px 0px #DFD9CE' }}
-          className="hidden sm:flex fixed bottom-6 right-6 z-40 px-3.5 py-2 border border-[#1C1917] bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#1C1917] items-center gap-2 text-xs font-medium cursor-pointer transition-colors"
-        >
-          <Bot className="h-4 w-4 stroke-[1.75]" />
-          <span className="font-mono uppercase tracking-[0.06em] text-[11px]">Ask AI</span>
-        </button>
-      </div>
+      </>
     </MotionConfig>
   );
 }

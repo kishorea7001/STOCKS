@@ -19,6 +19,8 @@ import {
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { ProductArtwork, getSavedProductPhoto } from '../mobile/ProductArtwork';
+import { MobileCatalogItem, MobileItemDetailSheet } from '../mobile/MobileItemDetailSheet';
 
 export interface ProductItem {
   id: string;
@@ -93,6 +95,7 @@ export function ProductsView({
   const [editPrice, setEditPrice] = useState('0');
   const [editError, setEditError] = useState<string | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [mobileSelectedProductId, setMobileSelectedProductId] = useState<string | null>(null);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -341,9 +344,9 @@ export function ProductsView({
               key={cat}
               type="button"
               onClick={() => setSelectedCat(cat)}
-              className={`px-3 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+              className={`px-3.5 py-1.5 rounded-full sm:rounded-none text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer border ${
                 selectedCat === cat
-                  ? 'bg-[#1C1917] text-[#FAF8F5] border-[#1C1917]'
+                  ? 'bg-[#C84B31] sm:bg-[#1C1917] text-[#FAF8F5] border-[#C84B31] sm:border-[#1C1917]'
                   : 'bg-[#FAF8F5] text-[#78716C] border-[#E2DDD5] hover:text-[#1C1917] hover:border-[#1C1917]'
               }`}
             >
@@ -403,121 +406,49 @@ export function ProductsView({
           </div>
         ) : (
           <>
-            {/* Mobile Matte Index Cards */}
-            <ul className="sm:hidden space-y-3">
+            {/* Mobile Stockroom 2-Column Visual Grid */}
+            <div className="sm:hidden grid grid-cols-2 gap-3">
               {filtered.map((item) => {
                 const isOut = item.currentStock <= 0;
                 const isLow = item.currentStock > 0 && item.currentStock <= 20;
+                const photoUrl = getSavedProductPhoto(item.id, item.name);
 
                 return (
-                  <li
+                  <button
                     key={item.id}
-                    className="p-4 bg-[#F3F0EA] border border-[#D8D2C8] space-y-3"
+                    type="button"
+                    onClick={() => setMobileSelectedProductId(item.id)}
+                    className="text-left bg-[#FAF8F5] border border-[#E2DDD5] rounded-2xl p-2.5 flex flex-col justify-between active:scale-[0.98] cursor-pointer transition-transform"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="inline-block px-1.5 py-0.5 border border-[#E2DDD5] bg-[#FAF8F5] text-[10px] uppercase tracking-[0.08em] text-[#78716C]">
-                          {item.category}
-                        </span>
-                        <p className="font-[family-name:'Instrument_Serif',Georgia,serif] text-2xl leading-tight text-[#1C1917] mt-1.5">
-                          {item.name}
-                        </p>
-                        <p className="font-mono tabular-nums text-[11px] text-[#78716C]">
-                          ₹{item.pricePerUnit.toFixed(2)} / {item.unit}
-                        </p>
-                      </div>
-
-                      {isOut ? (
-                        <Badge variant="danger" size="sm" dot>
-                          Out
-                        </Badge>
-                      ) : isLow ? (
-                        <Badge variant="warning" size="sm" dot>
-                          Low
-                        </Badge>
-                      ) : (
-                        <Badge variant="success" size="sm" dot>
-                          OK
-                        </Badge>
-                      )}
+                    <div className="w-full aspect-[4/3] rounded-xl bg-[#F3F0EA] border border-[#E2DDD5] overflow-hidden flex items-center justify-center mb-2">
+                      <ProductArtwork
+                        name={item.name}
+                        category={item.category}
+                        customPhotoUrl={photoUrl}
+                        className="w-16 h-16"
+                      />
                     </div>
-
-                    <div className="pt-2.5 border-t border-[#E2DDD5] flex items-center justify-between gap-2">
-                      <div className="font-mono tabular-nums">
-                        <span className="text-xl font-medium text-[#1C1917]">
-                          {item.currentStock}
-                        </span>{' '}
-                        <span className="text-xs text-[#78716C]">{item.unit}</span>
-                      </div>
-
-                      <div className="inline-flex items-center gap-1.5">
-                        {confirmDeleteId === item.id ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={deletingId === item.id}
-                              onClick={() => handleConfirmDelete(item.id)}
-                              className="h-8 px-2.5 border border-[#1C1917] bg-[#1C1917] text-[#FAF8F5] flex items-center gap-1 font-mono text-[10px] uppercase cursor-pointer disabled:opacity-50"
-                            >
-                              <Check className="h-3 w-3" />
-                              {deletingId === item.id ? '…' : 'Del'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={deletingId === item.id}
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="h-8 w-8 border border-[#D8D2C8] bg-[#FAF8F5] text-[#78716C] flex items-center justify-center cursor-pointer"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => onAdjustStock?.(item.id, -1)}
-                              className="h-8 w-8 border border-[#D8D2C8] bg-[#FAF8F5] text-[#1C1917] hover:border-[#1C1917] flex items-center justify-center font-mono text-sm cursor-pointer"
-                              aria-label={`Decrease ${item.name}`}
-                            >
-                              −
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onAdjustStock?.(item.id, 1)}
-                              className="h-8 w-8 border border-[#1C1917] bg-[#1C1917] text-[#FAF8F5] flex items-center justify-center font-mono text-sm cursor-pointer"
-                              aria-label={`Increase ${item.name}`}
-                            >
-                              +
-                            </button>
-                            {onEditProduct && (
-                              <button
-                                type="button"
-                                onClick={() => openEditModal(item)}
-                                className="h-8 w-8 border border-[#D8D2C8] bg-[#FAF8F5] text-[#1C1917] hover:border-[#1C1917] flex items-center justify-center cursor-pointer"
-                                aria-label={`Edit ${item.name}`}
-                                title={`Edit ${item.name}`}
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                            {onDeleteProduct && (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(item.id)}
-                                className="h-8 w-8 border border-[#D8D2C8] bg-[#FAF8F5] text-[#78716C] hover:border-[#1C1917] hover:text-[#1C1917] flex items-center justify-center cursor-pointer"
-                                aria-label={`Delete ${item.name}`}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
+                    <p className="text-[13px] font-semibold leading-snug text-[#1C1917] line-clamp-2 min-h-[2.2rem]">
+                      {item.name}
+                    </p>
+                    <div className="flex items-center justify-between gap-1 pt-1.5">
+                      <span className="font-mono tabular-nums text-[11px] font-medium text-[#78716C] truncate">
+                        {item.currentStock} {item.unit}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-medium whitespace-nowrap shrink-0 ${
+                          isOut || isLow
+                            ? 'bg-[#EFECE6] text-[#C84B31] border border-[#C84B31]/40'
+                            : 'bg-[#F3F0EA] text-[#1C1917] border border-[#E2DDD5]'
+                        }`}
+                      >
+                        {isOut ? 'Out' : isLow ? 'Low stock' : 'In stock'}
+                      </span>
                     </div>
-                  </li>
+                  </button>
                 );
               })}
-            </ul>
+            </div>
 
             {/* Desktop Editorial Ledger Table */}
             <div className="hidden sm:block overflow-x-auto">
@@ -965,6 +896,54 @@ export function ProductsView({
           </div>
         </div>
       )}
+
+      {/* Mobile Full-Screen Item Details Panel (matches Stockroom right screen) */}
+      {(() => {
+        const selectedMobileProd = mobileSelectedProductId
+          ? safeProducts.find((p) => p.id === mobileSelectedProductId) ?? null
+          : null;
+        const mappedMobileItem: MobileCatalogItem | null = selectedMobileProd
+          ? {
+              id: selectedMobileProd.id,
+              name: selectedMobileProd.name,
+              category: selectedMobileProd.category,
+              stockCount: selectedMobileProd.currentStock,
+              reorderThreshold: 20,
+              unitPrice: selectedMobileProd.pricePerUnit,
+              unit: selectedMobileProd.unit,
+            }
+          : null;
+        return (
+          <MobileItemDetailSheet
+            item={mappedMobileItem}
+            categories={categories}
+            history={[]}
+            supportsThreshold={false}
+            supportsSupplier={false}
+            onClose={() => setMobileSelectedProductId(null)}
+            onSaveItem={async (id, updates) => {
+              const original = safeProducts.find((p) => p.id === id);
+              if (!original) return;
+              if (onEditProduct) {
+                await onEditProduct(id, {
+                  name: updates.name,
+                  category: updates.category,
+                  currentStock: updates.stockCount,
+                  unit: original.unit,
+                  pricePerUnit: updates.unitPrice,
+                });
+              } else if (onAdjustStock && updates.stockCount !== original.currentStock) {
+                await onAdjustStock(id, updates.stockCount - original.currentStock);
+              }
+            }}
+            onDeleteItem={async (id) => {
+              if (onDeleteProduct) {
+                await onDeleteProduct(id);
+              }
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }
