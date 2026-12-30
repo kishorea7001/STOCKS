@@ -144,8 +144,16 @@ const agentTools: FunctionDeclaration[] = [
         newStock: { type: Type.NUMBER },
         newThreshold: { type: Type.NUMBER },
         newCategory: { type: Type.STRING },
-        category: { type: Type.STRING },
-        stockCount: { type: Type.NUMBER },
+        category: {
+          type: Type.STRING,
+          description:
+            'Accurate category for CREATE_ITEM (Packaging, Grains, Oils, Dairy, Beverages, Bakery, Care, Spices, or General).',
+        },
+        stockCount: {
+          type: Type.NUMBER,
+          description:
+            'Exact initial stock/order quantity for CREATE_ITEM (e.g., 50). Always pass this when the user mentions a quantity.',
+        },
         unitPrice: {
           type: Type.NUMBER,
           description: 'Must be explicitly supplied by the user (> 0) for CREATE_ITEM.',

@@ -284,13 +284,13 @@ function extractTargetItemPhrase(segment: string): string {
       /\b\d+(?:\.\d{1,2})?\s+(?:each|per\s+(?:unit|pc|piece|pkt|packet|kg|g|l|ltr|liter|litre|bottle|box|bag|roll|item))\b/gi,
       ' '
     )
-    // Strip leading order/stock quantity + unit + "of" while keeping product dimensions like "14 inch" or "500 ml"
+    // Strip leading order/stock quantity + unit + "of" while keeping product dimensions like "14 inch", "10 inch", "6 inch", "cm", "mm"
     .replace(
-      /\b\d+(?:\.\d{1,3})?\s*(?:units?|packets?|pkts?|pcs|pieces?|bags?|bottles?|boxes?|jars?|rolls?|liters?|litres?|ltr|kilos?)(?:\s+of\b)?/gi,
+      /\b(?:order|ordered|purchase|buy|mangao|mangwa|restock|restocked|add|added|reduce|reduced|sell|sold|mark|received|stock)\s+\d+(?:\.\d{1,3})?(?!\d|\s*(?:inch|inches|cm|mm|ply|watt|w|volt|v)\b)\s*(?:kg|kgs|kilo|kilos|g|gm|gms|gram|grams|l|ltr|liter|liters|litre|litres|ml|units?|packets?|pkts?|pcs|pieces?|bags?|bottles?|boxes?|jars?|rolls?)?\s*(?:of\b)?/gi,
       ' '
     )
     .replace(
-      /\b(?:order|ordered|purchase|buy|mangao|mangwa|restock|restocked|add|added|reduce|reduced|sell|sold|mark|received|stock)\s+\d+(?:\.\d{1,3})?(?!\d|\s*(?:inch|inches|cm|mm|ml|g|gm|kg|l|ltr|oz|pack|ply|watt|w|volt|v)\b)\s*(?:of\b)?/gi,
+      /\b\d+(?:\.\d{1,3})?\s*(?:units?|packets?|pkts?|pcs|pieces?|bags?|bottles?|boxes?|jars?|rolls?|liters?|litres?|ltr|kilos?)(?:\s+of\b)?/gi,
       ' '
     )
     // Strip leftover verbs, pricing filler, polite words, and Hinglish/Tenglish connectors
