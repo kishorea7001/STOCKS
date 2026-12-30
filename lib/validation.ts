@@ -296,6 +296,13 @@ export const storeProfilePatchSchema = z
   })
   .strict();
 
+export const storeProfileInputSchema = storeProfilePatchSchema
+  .extend({
+    id: z.string().trim().max(120).optional(),
+    updatedAt: z.string().trim().max(64).optional(),
+  })
+  .strict();
+
 export const agentChatRequestSchema = z
   .object({
     message: z
@@ -318,7 +325,7 @@ export const agentChatRequestSchema = z
       .max(14)
       .optional()
       .default([]),
-    storeProfile: storeProfilePatchSchema.optional(),
+    storeProfile: storeProfileInputSchema.optional(),
     catalog: z
       .array(
         z

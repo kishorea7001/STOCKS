@@ -132,21 +132,175 @@ function isSameCalendarDay(isoDate: string, refDate: Date): boolean {
   );
 }
 
+function levenshteinDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  const row = new Array<number>(b.length + 1);
+  for (let j = 0; j <= b.length; j += 1) row[j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const temp = row[j];
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + cost);
+      prev = temp;
+    }
+  }
+  return row[b.length];
+}
+
+function tokensMatchFuzzy(queryToken: string, catalogToken: string): 'exact' | 'fuzzy' | null {
+  if (queryToken === catalogToken) return 'exact';
+  if (queryToken.length < 3 || catalogToken.length < 3) return null;
+  if (
+    queryToken.length >= 4 &&
+    catalogToken.length >= 4 &&
+    (queryToken.startsWith(catalogToken) || catalogToken.startsWith(queryToken)) &&
+    Math.abs(queryToken.length - catalogToken.length) <= 3
+  ) {
+    return 'fuzzy';
+  }
+  const maxDist = Math.max(queryToken.length, catalogToken.length) >= 7 ? 2 : 1;
+  if (
+    Math.min(queryToken.length, catalogToken.length) >= 4 &&
+    Math.abs(queryToken.length - catalogToken.length) <= maxDist &&
+    levenshteinDistance(queryToken, catalogToken) <= maxDist
+  ) {
+    return 'fuzzy';
+  }
+  return null;
+}
+
+const CATEGORY_RULES: Array<{ category: string; pattern: RegExp }> = [
+  {
+    category: 'Packaging',
+    pattern:
+      /\b(roll|rolls|foil|sheet|sheets|wrap|cover|covers|pouch|pouches|container|containers|plate|plates|cup|cups|spoon|spoons|tissue|napkin|paper|packaging|tape|parcel|carry\s*bag|polythene|tiffin)\b/i,
+  },
+  {
+    category: 'Spices',
+    pattern:
+      /\b(masala|spice|spices|turmeric|haldi|chilli|chili|mirchi|pepper|cumin|jeera|coriander|dhania|salt|namak|cardamom|elaichi|clove|laung|cinnamon|garam|saffron|kesar|pasupu|karam|uppu)\b/i,
+  },
+  {
+    category: 'Oils',
+    pattern: /\b(oil|ghee|mustard|sunflower|groundnut|sesame|olive|coconut\s*oil|vanaspati|butter|tel|noone|nune|neyyi)\b/i,
+  },
+  {
+    category: 'Dairy',
+    pattern: /\b(milk|curd|dahi|paneer|cheese|cream|dairy|lassi|buttermilk|yogurt|doodh|paalu|palu|perugu)\b/i,
+  },
+  {
+    category: 'Beverages',
+    pattern:
+      /\b(tea|chai|coffee|juice|drink|drinks|soda|cola|pepsi|coke|sprite|water|beverage|beverages|horlicks|boost|bournvita|squash|syrup|sharbat|patti)\b/i,
+  },
+  {
+    category: 'Bakery',
+    pattern:
+      /\b(biscuit|biscuits|cookie|cookies|bread|rusk|cake|bun|toast|namkeen|chips|mixture|snack|snacks|bakery|chocolate|candy|wafer|khari|puff)\b/i,
+  },
+  {
+    category: 'Care',
+    pattern:
+      /\b(soap|shampoo|detergent|surf|washing|paste|toothpaste|brush|toothbrush|wash|handwash|sanitizer|lotion|powder|harpic|lizol|phenyl|cleaner|sabun|sabbu|care)\b/i,
+  },
+  {
+    category: 'Grains',
+    pattern:
+      /\b(rice|basmati|sona|masoori|wheat|atta|flour|maida|dal|daal|toor|moong|chana|urad|sugar|jaggery|gur|rava|sooji|poha|oats|grain|grains|pulse|pulses|rajma|chawal|biyyam|cheeni|pappu)\b/i,
+  },
+];
+
+function inferItemCategory(itemName: string, catalog: AgentInventoryItem[]): string {
+  for (const rule of CATEGORY_RULES) {
+    if (rule.pattern.test(itemName)) {
+      const existingMatch = catalog.find(
+        (c) => c.category.toLowerCase() === rule.category.toLowerCase()
+      );
+      return existingMatch?.category ?? rule.category;
+    }
+  }
+  return 'General';
+}
+
+function extractExplicitPrice(text: string): number | null {
+  const patterns: RegExp[] = [
+    /(?:each\s+worth|worth|costing|priced\s+(?:at|@)|unit\s+price(?:\s+is)?|price(?:\s+is)?|rate(?:\s+is)?|@)\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d{1,2})?)/i,
+    /(?:₹|rs\.?|inr)\s*(\d+(?:\.\d{1,2})?)/i,
+    /\b(\d+(?:\.\d{1,2})?)\s*(?:\/-|₹|rs\.?|rupees?|rupaye|inr)\b/i,
+    /\b(?:for|at)\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d{1,2})?)\s*(?:each|per\s+\w+|rs\.?|rupees?|rupaye|inr|\/-)\b/i,
+    /\b(\d+(?:\.\d{1,2})?)\s+(?:each|per\s+(?:unit|pc|piece|pkt|packet|kg|g|l|ltr|liter|litre|bottle|box|bag|roll|item))\b/i,
+  ];
+  for (const re of patterns) {
+    const m = text.match(re);
+    if (m) {
+      const val = Number(m[1]);
+      if (Number.isFinite(val) && val > 0 && val <= 1_000_000) {
+        return Number(val.toFixed(2));
+      }
+    }
+  }
+  return null;
+}
+
+function extractRequestedUnit(text: string): string {
+  const m = text.match(
+    /\b\d+(?:\.\d{1,3})?\s*(kg|kgs|kilo|kilos|g|gm|gms|gram|grams|l|ltr|liter|liters|litre|litres|ml|packets?|pkts?|pcs|pieces?|bags?|bottles?|boxes?|jars?|rolls?|units?)\b/i
+  );
+  if (!m) return 'units';
+  const raw = m[1].toLowerCase();
+  if (/^(kg|kgs|kilo|kilos)$/.test(raw)) return 'kg';
+  if (/^(g|gm|gms|gram|grams)$/.test(raw)) return 'g';
+  if (/^(l|ltr|liter|liters|litre|litres)$/.test(raw)) return 'L';
+  if (raw === 'ml') return 'ml';
+  if (/^(pkt|pkts|packet|packets)$/.test(raw)) return 'packets';
+  if (/^(pc|pcs|piece|pieces)$/.test(raw)) return 'pcs';
+  return raw;
+}
+
 function extractTargetItemPhrase(segment: string): string {
   const cleaned = segment
-    .replace(/(?:\b(?:price|rate|at|rs\.?)|₹)\s*\d+(?:\.\d{1,2})?/gi, ' ')
+    // Strip trailing/inline price phrases like "each worth ₹480", "worth 480 rupees", "priced at Rs 480", "480/- each", "at 120 per kg"
     .replace(
-      /\b\d+(?:\.\d{1,3})?\s*(?:units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?|boxes?|jars?)\s*(?:of\b)?/gi,
+      /\b(?:each\s+(?:worth|costing|at|for|price[d]?)|worth|costing|priced\s+(?:at|@)?|unit\s+price(?:\s+is)?|price(?:\s+(?:is|per\s+\w+))?|rate(?:\s+(?:is|per\s+\w+))?)\s*(?:₹|rs\.?|inr)?\s*\d+(?:\.\d{1,2})?(?:\s*(?:₹|rs\.?|rupees?|rupaye|inr|\/-|each|only|per\s+\w+))*/gi,
       ' '
     )
     .replace(
-      /\b(?:order|ordered|purchase|buy|mangao|mangwa|restock|restocked|add|added|reduce|reduced|sell|sold)\s+\d+(?:\.\d{1,3})?(?!\d|\s*(?:inch|inches|cm|mm|ml|g|kg|l|ltr|oz|pack)\b)\s*(?:of\b)?/gi,
+      /(?:₹|rs\.?|inr)\s*\d+(?:\.\d{1,2})?(?:\s*(?:each|only|per\s+\w+|\/-))*/gi,
       ' '
     )
     .replace(
-      /\b(please|can you|order|ordered|purchase|buy|mangao|mangwa|restock|restocked|add|added|reduce|reduced|sell|sold|sale|becha|bech|diya|nikala|minus|plus|mark|aaya|kharida|jod|bhar|of|from|to|by)\b/gi,
+      /\b\d+(?:\.\d{1,2})?\s*(?:\/-|₹|rs\.?|rupees?|rupaye|inr)(?:\s*(?:each|only|per\s+\w+))*/gi,
       ' '
     )
+    .replace(
+      /\b(?:for|at|@)\s*\d+(?:\.\d{1,2})?\s*(?:each|per\s+\w+|only)?\b/gi,
+      ' '
+    )
+    .replace(
+      /\b\d+(?:\.\d{1,2})?\s+(?:each|per\s+(?:unit|pc|piece|pkt|packet|kg|g|l|ltr|liter|litre|bottle|box|bag|roll|item))\b/gi,
+      ' '
+    )
+    // Strip leading order/stock quantity + unit + "of" while keeping product dimensions like "14 inch" or "500 ml"
+    .replace(
+      /\b\d+(?:\.\d{1,3})?\s*(?:units?|packets?|pkts?|pcs|pieces?|bags?|bottles?|boxes?|jars?|rolls?|liters?|litres?|ltr|kilos?)(?:\s+of\b)?/gi,
+      ' '
+    )
+    .replace(
+      /\b(?:order|ordered|purchase|buy|mangao|mangwa|restock|restocked|add|added|reduce|reduced|sell|sold|mark|received|stock)\s+\d+(?:\.\d{1,3})?(?!\d|\s*(?:inch|inches|cm|mm|ml|g|gm|kg|l|ltr|oz|pack|ply|watt|w|volt|v)\b)\s*(?:of\b)?/gi,
+      ' '
+    )
+    // Strip leftover verbs, pricing filler, polite words, and Hinglish/Tenglish connectors
+    .replace(
+      /\b(please|pls|plz|kindly|can\s+you|could\s+you|i\s+want\s+to|i\s+need\s+to|order|ordered|purchase|buy|mangao|mangwa|restock|restocked|add|added|reduce|reduced|sell|sold|sale|becha|bech|diya|nikala|minus|plus|mark|aaya|kharida|jod|bhar|daala|le\s+aaya|techamu|kalupu|ammanu|thiyyi|create|new\s+item|new\s+product|each|worth|costing|priced|price|rate|per|unit|units|piece|pieces|rupees?|rupaye|rs|inr|only|approx|around|about|roughly|total|into\s+inventory|to\s+inventory|in\s+stock|to\s+stock|of|from|to|by|for|with|at|as|the|a|an|me|my|ji|garu|anna|bhai|bhaiya|sir|boss|ka|ki|ke|ko|mein|me|lo|hua|hain|hai)\b/gi,
+      ' '
+    )
+    .replace(/["'`“”‘’]+/g, ' ')
+    .replace(/[,.;:!?/\\|]+/g, ' ')
+    .replace(/^\s*[-—–]+\s*|\s*[-—–]+\s*$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -163,13 +317,18 @@ function findMatchingItems(
   const queryDims: string[] =
     targetPhrase.match(/\b\d+(?:\.\d+)?\s*(?:inch|inches|cm|mm|ml|kg|g|l|ltr|oz|pack)\b/gi) ??
     [];
+  const queryTokens = targetPhrase
+    .split(/[\s\-—()/,]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
+
   const scored: Array<{ item: AgentInventoryItem; score: number }> = [];
 
   for (const item of catalog) {
     const itemLower = item.name.toLowerCase();
     const itemNumbers: string[] = itemLower.match(/\b\d+(?:\.\d+)?\b/g) ?? [];
 
-    // Strict variant/dimension guard: e.g. "10 inch Masala roll" must NEVER match "6 inch Masala roll"
+    // Strict variant/dimension guard: e.g. "10 inch Masala roll" / "14 inch esuru roll" must NEVER match "6 inch Masala roll"
     if (queryNumbers.length > 0 && itemNumbers.length > 0) {
       const hasExactNumberMatch = queryNumbers.every((n) => itemNumbers.includes(n));
       if (!hasExactNumberMatch) {
@@ -183,7 +342,7 @@ function findMatchingItems(
     let score = 0;
 
     if (lower.includes(itemLower) || targetPhrase.includes(itemLower)) {
-      score += 10;
+      score += 12;
     }
 
     const tokens = itemLower
@@ -191,10 +350,21 @@ function findMatchingItems(
       .map((t) => t.trim())
       .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
 
+    let matchedTokenCount = 0;
     for (const token of tokens) {
       if (targetPhrase.includes(token)) {
+        score += 3;
+        matchedTokenCount += 1;
+      } else if (
+        queryTokens.some((qt) => tokensMatchFuzzy(qt, token) === 'fuzzy')
+      ) {
         score += 2;
+        matchedTokenCount += 1;
       }
+    }
+
+    if (tokens.length >= 2 && matchedTokenCount === tokens.length) {
+      score += 4;
     }
 
     for (const synGroup of MULTILINGUAL_SYNONYMS) {
@@ -203,7 +373,7 @@ function findMatchingItems(
         itemBelongs &&
         synGroup.keywords.some((kw) => new RegExp(`\\b${kw}\\b`, 'i').test(targetPhrase))
       ) {
-        score += 2;
+        score += 3;
       }
     }
 
@@ -369,7 +539,7 @@ export function runLocalInventoryAgent(
                 id: `act-create-priced-${Date.now()}`,
                 type: 'CREATE_ITEM',
                 name: pendingItemName,
-                category: catalog[0]?.category || 'General',
+                category: inferItemCategory(pendingItemName, catalog),
                 stockCount: pendingQty,
                 unitPrice: Number(parsedPrice.toFixed(2)),
                 reorderThreshold: profile.lowStockThresholdDefault,
@@ -568,15 +738,16 @@ export function runLocalInventoryAgent(
   );
   if (createMatch) {
     let rest = createMatch[1].trim();
-    let unitPrice: number | null = null;
+    const unitPrice: number | null = extractExplicitPrice(rest);
     let stockCount = 10;
-    let category = catalog[0]?.category || 'Grains';
+    let category = '';
 
-    const priceMatch = rest.match(/(?:price|rate|at|₹|rs\.?)\s*(\d+(?:\.\d{1,2})?)/i);
-    if (priceMatch) {
-      unitPrice = Number(priceMatch[1]);
-      rest = rest.replace(priceMatch[0], ' ');
-    }
+    rest = rest
+      .replace(
+        /\b(?:each\s+(?:worth|costing|at|for|price[d]?)|worth|costing|priced\s+(?:at|@)?|price(?:\s+is)?|rate(?:\s+is)?|at|@)\s*(?:₹|rs\.?|inr)?\s*\d+(?:\.\d{1,2})?(?:\s*(?:₹|rs\.?|rupees?|rupaye|inr|\/-|each|per\s+\w+))*/gi,
+        ' '
+      )
+      .replace(/(?:₹|rs\.?|inr)\s*\d+(?:\.\d{1,2})?(?:\s*(?:each|per\s+\w+|\/-))*/gi, ' ');
     const stockMatch = rest.match(/(?:stock|qty|quantity|count|units?)\s*(\d+(?:\.\d{1,3})?)/i);
     if (stockMatch) {
       stockCount = Number(stockMatch[1]);
@@ -588,7 +759,8 @@ export function runLocalInventoryAgent(
       rest = rest.replace(catMatch[0], ' ');
     }
 
-    const cleanName = rest.replace(/[,.;]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleanName = extractTargetItemPhrase(rest).slice(0, 120);
+    if (!category) category = inferItemCategory(cleanName, catalog);
     if (cleanName.length >= 2) {
       if (unitPrice === null) {
         return buildResult({
@@ -612,7 +784,7 @@ export function runLocalInventoryAgent(
             unitPrice,
             reorderThreshold: profile.lowStockThresholdDefault,
             supplier: 'Direct Vendor',
-            unit: 'units',
+            unit: extractRequestedUnit(createMatch[1]),
           },
         ],
       });
@@ -854,16 +1026,14 @@ export function runLocalInventoryAgent(
     }
 
     if (unmatchedSegments.length > 0) {
-      const explicitPriceMatch = message.match(
-        /(?:price|rate|at|₹|rs\.?)\s*(\d+(?:\.\d{1,2})?)/i
-      );
-      const explicitPrice = explicitPriceMatch ? Number(explicitPriceMatch[1]) : null;
+      const explicitPrice = extractExplicitPrice(message);
       const qtyUnitMatch = message.match(
-        /(\d+(?:\.\d{1,3})?)\s*(?:units?|packets?|pcs|pieces|bags?|kg|liters?|bottles?|boxes?|jars?)\b/i
+        /(\d+(?:\.\d{1,3})?)\s*(?:units?|packets?|pkts?|pcs|pieces?|bags?|kg|kilos?|liters?|litres?|ltr|bottles?|boxes?|jars?|rolls?)\b/i
       );
       const requestedQty = qtyUnitMatch
         ? Number(qtyUnitMatch[1])
         : extractQuantityFromText(lower) ?? 5;
+      const requestedUnit = extractRequestedUnit(message);
 
       const cleanedTarget = extractTargetItemPhrase(message).slice(0, 80);
       const hasPositiveAddOrOrderVerb =
@@ -879,7 +1049,7 @@ export function runLocalInventoryAgent(
 
         if (explicitPrice === null) {
           return buildResult({
-            reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet${orderNotice}. To add these ${requestedQty} units as a new item, what is the price per unit (in ₹) for "${cleanedTarget}" (${requestedQty} units)?`,
+            reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet${orderNotice}. To add these ${requestedQty} ${requestedUnit} as a new item, what is the price per unit (in ₹) for "${cleanedTarget}" (${requestedQty} ${requestedUnit})?`,
             detectedIntent: 'QA',
             followUpSuggestions: [],
             proposedActions: [],
@@ -887,7 +1057,7 @@ export function runLocalInventoryAgent(
         }
 
         return buildResult({
-          reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet${orderNotice}. Approve below to add ${requestedQty} units at ${formatInr(explicitPrice)} each.`,
+          reply: `${greeting} "${cleanedTarget}" is not in ${profile.shopName}'s catalog yet${orderNotice}. Approve below to add ${requestedQty} ${requestedUnit} at ${formatInr(explicitPrice)} each.`,
           detectedIntent: 'STOCK_ACTION',
           followUpSuggestions: ['List all items & values', 'What items are low in stock?'],
           proposedActions: [
@@ -895,12 +1065,12 @@ export function runLocalInventoryAgent(
               id: `act-create-order-${Date.now()}`,
               type: 'CREATE_ITEM',
               name: cleanedTarget,
-              category: catalog[0]?.category || 'General',
+              category: inferItemCategory(cleanedTarget, catalog),
               stockCount: requestedQty,
-              unitPrice: Number(explicitPrice.toFixed(2)),
+              unitPrice: explicitPrice,
               reorderThreshold: profile.lowStockThresholdDefault,
               supplier: 'Direct Vendor',
-              unit: 'units',
+              unit: requestedUnit,
             },
           ],
         });
